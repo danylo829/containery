@@ -1,10 +1,19 @@
+:root {
+    --radius-outer: 24px;
+    --radius-nested: 16px;
+    --radius-input: 10px;
+    --radius-inner: 8px;
+    --radius-sm: 6px;
+    --radius-pill: 50em;
+}
+
 *::-webkit-scrollbar {
     width: 10px;
     height: 10px;
 }
 
 *::-webkit-scrollbar-track {
-    border-radius: 10px;
+    border-radius: var(--radius-input);
 }
 
 *::-webkit-scrollbar-track, 
@@ -13,7 +22,7 @@
 }
 
 *::-webkit-scrollbar-thumb {
-    border-radius: 8px;
+    border-radius: var(--radius-inner);
     background-color: var(--accent-color);
 }
 
@@ -23,7 +32,7 @@
 
 body {
     /* Custom select global vars */
-    --ss-border-radius: 10px !important;
+    --ss-border-radius: var(--radius-input) !important;
     --ss-main-height: 2.5rem !important;
 }
 

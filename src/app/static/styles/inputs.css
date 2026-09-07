@@ -3,7 +3,7 @@ input,
 button.full {
     background-color: var(--bg-color);
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: var(--radius-input);
     padding: 0.75rem 1rem;
     color: var(--text-color);
     font-size: 1rem;
@@ -164,7 +164,7 @@ select {
     border: 1px solid var(--border-color);
     background-color: var(--bg-color);
     color: var(--text-color);
-    border-radius: 10px;
+    border-radius: var(--radius-input);
     transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 

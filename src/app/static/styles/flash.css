@@ -13,7 +13,7 @@
     background-color: var(--accent-color);
     color: var(--bg-color);
     padding: 1rem;
-    border-radius: 10px;
+    border-radius: var(--radius-nested);
     font-size: large;
     box-shadow: 0 0 10px 6px rgba(0, 0, 0, 0.1);
     opacity: 0;

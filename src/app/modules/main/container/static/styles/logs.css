@@ -5,7 +5,7 @@
     line-height: 2;
     background-color: var(--terminal-bg);
     color: var(--terminal-fg);
-    border-radius: 10px;
+    border-radius: var(--radius-inner);
     border: none;
     padding: 1rem;
     font-family: 'Roboto Mono', monospace;
@@ -28,7 +28,7 @@ textarea::-webkit-scrollbar-track {
   display: flex;
   align-items: center;
   border: 1px solid var(--glass-border);
-  border-radius: 10px;
+  border-radius: var(--radius-input);
   background: var(--bg-color);
 }
 

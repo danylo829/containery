@@ -10,7 +10,7 @@
     gap: 0.75rem;
     padding: 1.25rem;
     border: 1px dashed var(--border-color);
-    border-radius: 10px;
+    border-radius: var(--radius-nested);
     background-color: rgba(0, 0, 0, 0.12);
     min-height: 4.5rem;
     align-items: center;
@@ -38,7 +38,7 @@ body.dark_mixed .roles-container {
     background: linear-gradient(135deg, var(--accent-color), var(--accent-color-darken));
     color: var(--bg-color);
     padding: 0.45rem 0.9rem;
-    border-radius: 50px; /* capsule shape */
+    border-radius: var(--radius-pill);
     font-size: 0.85rem;
     font-weight: 600;
     letter-spacing: 0.3px;
@@ -129,7 +129,7 @@ input[type="submit"] {
     align-items: center;
     padding: 2rem;
     background-color: var(--bg-color-box);
-    border-radius: 12px;
+    border-radius: var(--radius-outer);
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
     position: relative;
     overflow: hidden;
@@ -270,7 +270,7 @@ input[type="submit"] {
 textarea {
     background-color: var(--bg-color);
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: var(--radius-input);
     padding: 0.75rem 1rem;
     color: var(--text-color);
     font-size: 1rem;
@@ -483,7 +483,7 @@ textarea:focus {
 
 .btn-modal-cancel {
     flex: 1;
-    border-radius: 10px;
+    border-radius: var(--radius-input);
     height: 2.5rem;
     padding: 0;
 }
@@ -494,7 +494,7 @@ textarea:focus {
     height: 2.5rem;
     font-size: 1rem;
     font-weight: 600;
-    border-radius: 10px;
+    border-radius: var(--radius-input);
 }
 
 

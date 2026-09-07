@@ -272,7 +272,7 @@ body.glass *::-webkit-scrollbar-corner {
     body.glass .sidebar {
         border-top: 1px solid var(--glass-border);
         border-radius: 0;
-        border-top-left-radius: 20px;
-        border-top-right-radius: 20px;
+        border-top-left-radius: var(--radius-outer);
+        border-top-right-radius: var(--radius-outer);
     }
 }

@@ -14,9 +14,9 @@
   display: flex;
   overflow-x: auto;
   gap: 1rem;
-  padding: 1rem;
+  padding: 12px;
   background: var(--bg-color-darker);
-  border-radius: 10px;
+  border-radius: var(--radius-outer);
   flex-wrap: nowrap;
 }
 
@@ -27,7 +27,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: calc(var(--radius-outer) - 12px);
   background: var(--bg-color-box);
   font-size: small;
   font-weight: 500;

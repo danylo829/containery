@@ -17,7 +17,7 @@
     background-color: var(--bg-color-box);
     padding: 2rem;
     width: 25vw;
-    border-radius: 16px;
+    border-radius: var(--radius-outer);
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
     animation: slide-down 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
     max-height: 90vh;
@@ -80,7 +80,7 @@
 .btn {
     padding: 10px 20px;
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: var(--radius-input);
     min-width: 6rem;
     background-color: var(--bg-color);
     color: var(--text-color);

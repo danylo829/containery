@@ -8,7 +8,7 @@
     background-color: var(--bg-color-box);
     color: var(--text-color);
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: var(--radius-outer);
     padding: 2rem;
     font-size: 1.2rem;
     display: flex;
@@ -96,11 +96,11 @@
 }
 
 .hosts-table-single.light-table tr:first-child th {
-    border-top-left-radius: 10px;
+    border-top-left-radius: var(--radius-inner);
 }
 
 .hosts-table-single.light-table tr:last-child th {
-    border-bottom-left-radius: 10px;
+    border-bottom-left-radius: var(--radius-inner);
     border-bottom: none;
 }
 

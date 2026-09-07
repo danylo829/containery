@@ -13,8 +13,8 @@ header {
     align-items: center;
     justify-content: center;
     padding-inline: 5vw;
-    border-top-right-radius: 10px;
-    border-bottom-right-radius: 10px;
+    border-top-right-radius: var(--radius-outer);
+    border-bottom-right-radius: var(--radius-outer);
 }
 
 main {
@@ -30,9 +30,9 @@ h2 {
     font-weight: 700;
 }
 
-.auth-container, .flash {
+.auth-container {
     background: var(--bg-color-box);
-    border-radius: 12px;
+    border-radius: var(--radius-outer);
     box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
     padding: 2rem;
     box-sizing: border-box;
@@ -50,6 +50,12 @@ body.dark_mixed .auth-container {
 }
 
 .flash {
+    background: var(--bg-color-box);
+    border-radius: var(--radius-nested);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    box-sizing: border-box;
+    width: 24rem;
+    max-width: 90vw;
     text-align: center;
     margin-top: 1rem;
     padding: 1rem;
@@ -88,7 +94,7 @@ label {
     justify-content: center;
     align-items: center;
     padding: 1vh;
-    border-radius: 10px;
+    border-radius: var(--radius-input);
     background-color: var(--error-bg);
 }
 

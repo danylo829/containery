@@ -52,7 +52,7 @@ body {
 
 .content-box {
     background-color: var(--bg-color-box);
-    border-radius: 10px;
+    border-radius: var(--radius-outer);
     padding: 1rem;
     box-shadow: 0 0 10px 6px rgba(0, 0, 0, 0.1);
     flex: 1 1 calc(33.333% - 2rem);
@@ -61,7 +61,7 @@ body {
 
 .content-card {
     background-color: var(--bg-color-box);
-    border-radius: 10px;
+    border-radius: var(--radius-outer);
     padding: 1rem;
     box-shadow: 0 0 10px 6px rgba(0, 0, 0, 0.1);
     flex: 1 1 calc(33.333% - 2rem);
@@ -131,7 +131,7 @@ body {
     padding: 1rem;
     display: flex;
     justify-content: center;
-    border-radius: 10px;
+    border-radius: var(--radius-input);
     margin-bottom: 10px;
 }
 
@@ -151,11 +151,11 @@ thead {
 }
 
 thead th:first-child {
-    border-top-left-radius: 10px;
+    border-top-left-radius: var(--radius-inner);
 }
 
 thead th:last-child {
-    border-top-right-radius: 10px;
+    border-top-right-radius: var(--radius-inner);
 }
 
 form th, 
@@ -262,7 +262,7 @@ a:hover {
     justify-content: center;
     background-color: var(--bg-color-box);
     border: none;
-    border-radius: 10px;
+    border-radius: var(--radius-input);
     padding: 0.5rem;
     box-shadow: 0 0 10px 6px rgba(0, 0, 0, 0.1);
     cursor: pointer;
@@ -272,7 +272,7 @@ a:hover {
 .user-panel {
     width: 0;
     align-self: stretch;
-    border-radius: 10px;
+    border-radius: var(--radius-input);
     transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
     overflow: hidden;
     display: flex;
@@ -298,7 +298,7 @@ a:hover {
 }
 
 a#logout {
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
 }
 
 a#logout:hover {
@@ -344,7 +344,7 @@ a#logout:hover {
 .actions a,
 a.action {
     font-size: 0;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
 }
 
 a span,
@@ -359,7 +359,7 @@ span.delete:hover {
 
 .status {
     padding: 5px 10px;
-    border-radius: 50em;
+    border-radius: var(--radius-pill);
     font-size: 0.9rem;
 }
 
@@ -428,7 +428,7 @@ span.delete:hover {
     background-color: var(--accent-color);
     color: var(--bg-color);
     padding: 5px 10px;
-    border-radius: 50em;
+    border-radius: var(--radius-pill);
     font-size: 0.8em;
 }
 
