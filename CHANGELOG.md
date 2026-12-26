@@ -1,4 +1,19 @@
 
+<a name="v1.4.0"></a>
+## [v1.4.0](https://github.com/danylo829/containery/compare/v1.3.4...v1.4.0)
+
+### Bug Fixes
+
+- **core:** Harden security, resolve bugs, and simplify multi-host and frontend logic
+- **docs:** Improve code block background contrast in light theme
+
+### Features
+
+- **container:** Add SortableJS for smooth container list column reordering
+- **container:** Disable command execution on Containery container itself by default and allow toggling via environment variable
+- **core:** Add container run, image pull, resource creation, bulk actions, live logs, and UI improvements
+
+
 <a name="v1.3.4"></a>
 ## [v1.3.4](https://github.com/danylo829/containery/compare/v1.3.3...v1.3.4)
 
