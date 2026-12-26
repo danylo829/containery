@@ -7,27 +7,53 @@
 {% endblock %}
 
 {% block content %}
-<div class="content-card">
+<div class="content-card single about-card">
     <div class="about-logo">
         {% set theme = PersonalSettings.get_setting(current_user.id, 'theme').lower() %}
         {% if theme == 'system' %}
             <picture>
                 <source media="(prefers-color-scheme: dark)" srcset="{{ url_for('static', filename='images/Containery-white.png') }}">
-                <img alt="Containery Logo" src="{{ url_for('static', filename='images/Containery-black.png') }}" height="120">
+                <img alt="Containery Logo" src="{{ url_for('static', filename='images/Containery-black.png') }}" height="96">
             </picture>
         {% elif 'dark' in theme %}
-            <img alt="Containery Logo" src="{{ url_for('static', filename='images/Containery-white.png') }}" height="120">
+            <img alt="Containery Logo" src="{{ url_for('static', filename='images/Containery-white.png') }}" height="96">
         {% else %}
-            <img alt="Containery Logo" src="{{ url_for('static', filename='images/Containery-black.png') }}" height="120">
+            <img alt="Containery Logo" src="{{ url_for('static', filename='images/Containery-black.png') }}" height="96">
         {% endif %}
     </div>
-    <div class="about-section about-description">
-        <p><strong>Containery</strong> is a web based container management tool that provides a fast, lightweight, and intuitive interface for managing Docker containers. Whether you're a software engineer, DevOps, QA, or anyone who needs to interact with containers, Containery makes it easy to monitor status, view logs, and access terminals for quick insights and control.</p>
+
+    <p class="about-description">
+        <strong>Containery</strong> is a lightweight web interface for managing Docker containers, images, networks, and volumes across one or more hosts.
+    </p>
+
+    <div class="about-grid">
+        <div class="about-panel">
+            <h3>Instance</h3>
+            <dl class="about-list">
+                <div><dt>Version</dt><dd>{{ version }}</dd></div>
+                <div><dt>Python</dt><dd>{{ python_version }}</dd></div>
+                <div><dt>Active Docker Hosts</dt><dd>{{ hosts_count }}</dd></div>
+                <div><dt>Users</dt><dd>{{ users_count }}</dd></div>
+                <div><dt>License</dt><dd>MIT</dd></div>
+            </dl>
+        </div>
+
+        <div class="about-panel">
+            <h3>Keyboard Shortcuts</h3>
+            <dl class="about-list">
+                <div><dt>Quick jump</dt><dd><kbd>Ctrl</kbd> + <kbd>K</kbd></dd></div>
+                <div><dt>Focus search</dt><dd><kbd>/</kbd></dd></div>
+                <div><dt>Table settings (Containers)</dt><dd><kbd>M</kbd></dd></div>
+                <div><dt>Close modal</dt><dd><kbd>Esc</kbd></dd></div>
+            </dl>
+        </div>
     </div>
-    <div class="about-section about-meta">
-        <div>Version: <strong>{{ version }}</strong></div>
-        <div>License: <strong>MIT</strong></div>
-        <div>Source: <a href="https://github.com/danylo829/containery" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+
+    <div class="about-links">
+        <a href="https://github.com/danylo829/containery" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://danylo829.github.io/containery/" target="_blank" rel="noopener noreferrer">Documentation</a>
+        <a href="https://github.com/danylo829/containery/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/danylo829/containery/issues" target="_blank" rel="noopener noreferrer">Report Issue</a>
     </div>
 </div>
 {% endblock %}

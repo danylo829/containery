@@ -384,6 +384,33 @@ class Docker:
             return "Invalid container ID", 400
         return self.perform_request(f'/containers/{encoded}', method='DELETE', host=host)
 
+    def create_container(self, image, name=None, port_bindings=None, env=None, restart_policy='no', network=None, host=None):
+        if not isinstance(image, str) or not image.strip() or any(ch.isspace() or ord(ch) < 32 for ch in image):
+            return "Invalid image reference", 400
+
+        params = None
+        if name:
+            if not re.match(r'^[a-zA-Z0-9][a-zA-Z0-9_.-]*$', name):
+                return "Invalid container name", 400
+            params = {'name': name}
+
+        policy_name = restart_policy if restart_policy in ('no', 'always', 'unless-stopped', 'on-failure') else 'no'
+        host_config: dict[str, object] = {'RestartPolicy': {'Name': policy_name}}
+        if network:
+            if not isinstance(network, str) or any(ch.isspace() or ord(ch) < 32 for ch in network):
+                return "Invalid network name", 400
+            host_config['NetworkMode'] = network.strip()
+
+        payload: dict[str, object] = {'Image': image.strip(), 'HostConfig': host_config}
+
+        if env:
+            payload['Env'] = env
+        if port_bindings:
+            payload['ExposedPorts'] = {c_port: {} for c_port in port_bindings}
+            host_config['PortBindings'] = port_bindings
+
+        return self.perform_request('/containers/create', method='POST', payload=payload, params=params, host=host)
+
     def prune_containers(self, filters=None, host=None):
         params = {'filters': json.dumps(filters)} if filters else None
         return self.perform_request('/containers/prune', method='POST', params=params, host=host)
@@ -408,6 +435,17 @@ class Docker:
     def prune_images(self, params=None, host=None):
         return self.perform_request('/images/prune', method='POST', params=params, host=host)
 
+    def pull_image(self, image_ref, host=None):
+        if not isinstance(image_ref, str) or not image_ref.strip() or any(ch.isspace() or ord(ch) < 32 for ch in image_ref):
+            return "Invalid image reference", 400
+        return self.perform_request(
+            '/images/create',
+            method='POST',
+            params={'fromImage': image_ref.strip()},
+            host=host,
+            timeout=180,
+        )
+
     def prune_build_cache(self, host=None):
         return self.perform_request('/build/prune', method='POST', host=host)
 
@@ -421,6 +459,16 @@ class Docker:
         if not encoded:
             return "Invalid volume ID", 400
         return self.perform_request(f'/volumes/{encoded}', host=host)
+
+    def create_volume(self, name, driver='local', host=None):
+        if not isinstance(name, str) or not name.strip() or any(ch.isspace() or ord(ch) < 32 for ch in name):
+            return "Invalid volume name", 400
+        return self.perform_request(
+            '/volumes/create',
+            method='POST',
+            payload={'Name': name.strip(), 'Driver': (driver or 'local').strip()},
+            host=host,
+        )
 
     def delete_volume(self, volume_id, host=None):
         encoded = _encode_id(volume_id)
@@ -441,6 +489,20 @@ class Docker:
         if not encoded:
             return "Invalid network ID", 400
         return self.perform_request(f'/networks/{encoded}', host=host)
+
+    def create_network(self, name, driver='bridge', internal=False, host=None):
+        if not isinstance(name, str) or not name.strip() or any(ch.isspace() or ord(ch) < 32 for ch in name):
+            return "Invalid network name", 400
+        return self.perform_request(
+            '/networks/create',
+            method='POST',
+            payload={
+                'Name': name.strip(),
+                'Driver': (driver or 'bridge').strip(),
+                'Internal': bool(internal),
+            },
+            host=host,
+        )
 
     def delete_network(self, network_id, host=None):
         encoded = _encode_id(network_id)

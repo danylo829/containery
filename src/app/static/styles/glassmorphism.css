@@ -134,16 +134,26 @@ body.glass .draggable-item {
     box-shadow: var(--glass-shadow) !important;
 }
 
-body.glass .dashboard-button {
+body.glass .dashboard-button,
+body.glass .kpi-card {
     background: var(--glass-bg) !important;
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
-    border: none !important;
+    border: 1px solid var(--glass-border) !important;
     box-shadow: var(--glass-shadow) !important;
 }
 
-body.glass .dashboard-button:hover {
+body.glass .dashboard-button:hover,
+body.glass .kpi-card:hover {
     background: var(--glass-bg-hover) !important;
+    border-color: var(--accent-color) !important;
+}
+
+body.glass .cmd-trigger-btn {
+    background: var(--glass-bg) !important;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border-color: var(--glass-border) !important;
 }
 
 body.glass .modal {

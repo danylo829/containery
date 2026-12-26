@@ -82,6 +82,8 @@ class ContaineryTestCase(unittest.TestCase):
         return extract_csrf_token(resp.get_data(as_text=True))
 
     def login_as(self, user):
+        from flask import g
+        g.pop('_login_user', None)
         with self.client.session_transaction() as sess:
             sess['_user_id'] = str(user.id)
             sess['_fresh'] = True

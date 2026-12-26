@@ -14,10 +14,25 @@
 
 {% block content %}
 <div class="content-box">
+    {% set extra_buttons %}
+    <div class="log-toolbar-buttons">
+        <button type="button" id="log-follow-btn" class="log-tool-btn" title="Toggle live tail (every 2s)">
+            <span class="follow-dot"></span>
+            <span>Follow</span>
+        </button>
+        <button type="button" id="log-wrap-btn" class="log-tool-btn" title="Toggle line wrapping">Wrap</button>
+        <button type="button" id="log-copy-btn" class="log-tool-btn" title="Copy logs to clipboard">Copy</button>
+        <button type="button" id="log-download-btn" class="log-tool-btn" title="Download logs">Download</button>
+    </div>
+    {% endset %}
     {% set extra_inputs %}
+    <div class="log-search-box">
+        <input type="text" id="log-search" placeholder="Filter lines…">
+        <span id="log-match-count" class="log-match-count"></span>
+    </div>
     <div class="lines-input">
         <span>Lines</span>
-        <input type="number" id="log-lines" value="{{ tail }}" min="0" max="5000" step="10">
+        <input type="number" id="log-lines" value="{{ tail }}" min="0" max="10000" step="10">
     </div>
     <select name="stream" id="stream">
         <option value="all" {% if stream == 'all' %}selected{% endif %}>all</option>
@@ -25,7 +40,13 @@
         <option value="stderr" {% if stream == 'stderr' %}selected{% endif %}>stderr</option>
     </select>
     {% endset %}
-    {{ box_top_panel('', extra_inputs, enable_search=False) }}
-    <textarea id="log-textarea" readonly>{{ log_text }}</textarea>
+    {{ box_top_panel(extra_buttons, extra_inputs, enable_search=False) }}
+    <textarea
+        id="log-textarea"
+        readonly
+        data-container-id="{{ container_id }}"
+        data-container-name="{{ container_name }}"
+        data-stream="{{ stream }}"
+    >{{ log_text }}</textarea>
 </div>
 {% endblock %}

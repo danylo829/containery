@@ -1,48 +1,157 @@
-.buttons {
-    display: flex;
-    flex-wrap: wrap;
+/* Bottom Navigation Summary Row */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 1rem;
+    flex: 1 1 100%;
+    width: 100%;
 }
 
-.dashboard-button {
+.kpi-card {
     background-color: var(--bg-color-box);
     color: var(--text-color);
     border: 1px solid transparent;
     border-radius: var(--radius-outer);
-    padding: 2rem;
-    font-size: 1.2rem;
+    padding: 1.5rem 1.4rem;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1rem;
-    flex: 1 1;
-    box-shadow: 0 0 10px 6px rgba(0, 0, 0, 0.1);
-    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    justify-content: center;
+    gap: 0.55rem;
+    box-shadow: 0 0 10px 6px rgba(0, 0, 0, 0.08);
+    text-decoration: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-.dashboard-button:hover {
-    box-shadow: 0 0 14px 8px rgba(0, 0, 0, 0.15);
+.kpi-card:hover {
     border-color: var(--accent-color);
+    text-decoration: none;
     color: var(--text-color);
+}
+
+.kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+}
+
+.kpi-top svg {
+    width: 22px;
+    height: 22px;
+    color: var(--accent-color);
+    flex-shrink: 0;
+}
+
+.kpi-label {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* Card Header Row */
+.card-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+}
+
+.card-header-row h3 {
+    margin: 0;
+}
+
+.card-header-link {
+    font-size: 0.85rem;
+    color: var(--accent-color);
     text-decoration: none;
 }
 
-.usage-row {
-    display: flex;
+.card-header-link:hover {
+    text-decoration: underline;
 }
 
-.cpu-usage, .ram-usage, .load-average, .io-operations {
+.uptime-label {
+    font-size: 0.82rem;
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+}
+
+/* System Load Metrics */
+.usage-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
     flex: 1;
-    padding: 0 1rem;
+    justify-content: center;
+}
+
+.metric-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.metric-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+}
+
+.metric-title {
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.usage-text {
+    font-size: 0.84rem;
+    color: var(--text-color);
+    opacity: 0.82;
+    font-variant-numeric: tabular-nums;
+}
+
+.progress-bar {
+    position: relative;
+    height: 10px;
+    background-color: color-mix(in srgb, var(--text-color) 10%, transparent);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+}
+
+.progress {
+    height: 100%;
+    background-color: var(--accent-color);
+    border-radius: var(--radius-pill);
+    transition: width 0.3s ease, background-color 0.2s ease;
+}
+
+.progress.warn {
+    background-color: #d97706;
+}
+
+.progress.crit {
+    background-color: var(--error);
+}
+
+.load-average {
+    padding-top: 0.25rem;
+}
+
+.load-average h4 {
+    margin: 0 0 0.45rem;
+    font-size: 0.88rem;
+    font-weight: 600;
 }
 
 .stat-table {
     border-collapse: collapse;
     table-layout: unset;
+    width: 100%;
 }
 
 .stat-table td {
-    width: 50%;
+    text-align: center;
+    padding: 0.45rem;
+    font-variant-numeric: tabular-nums;
 }
 
 /* Hosts List Styles */
@@ -50,14 +159,13 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    margin-top: 1rem;
-    padding-right: 0.5rem;
+    padding-right: 0.25rem;
 }
 
 .hosts-table.light-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
 }
 
 .hosts-table.light-table th {
@@ -66,7 +174,7 @@
 }
 
 .hosts-table.light-table td {
-    padding: 0.75rem 0.5rem;
+    padding: 0.65rem 0.5rem;
     border-bottom: 1px solid var(--border-color);
     vertical-align: middle;
     overflow: hidden;
@@ -78,7 +186,7 @@
 }
 
 .hosts-table.light-table .col-status {
-    width: 20px;
+    width: 24px;
     padding-right: 0;
     text-align: center;
 }
@@ -89,7 +197,7 @@
 
 .hosts-table-single.light-table th {
     text-align: left;
-    width: 130px;
+    width: 120px;
     font-weight: normal;
     color: var(--bg-color);
     cursor: default;
@@ -109,12 +217,8 @@
     vertical-align: middle;
 }
 
-.hosts-table tr:last-child {
-    border-bottom: none;
-}
-
 .host-name-link {
-    font-weight: bold;
+    font-weight: 600;
     color: var(--text-color);
     text-decoration: none;
 }
@@ -138,32 +242,9 @@
     background-color: var(--error);
 }
 
-.progress-bar {
-    position: relative;
-    height: 20px;
-    background-color: var(--bg-color);
-    border: 1px solid var(--accent-color);
-    border-radius: 10px;
-    overflow: hidden;
-    margin-bottom: 0.5rem;
-}
-
-.progress {
-    height: 100%;
-    background-color: var(--accent-color);
-    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-
-.usage-text {
-    text-align: center;
-    font-size: 1rem;
-    color: var(--text-color);
-}
-
 .update-notification {
     position: relative;
-    width: 100vw;
-    flex: unset !important;
+    flex: 1 1 100%;
     border: 1px solid var(--accent-color);
 }
 
@@ -178,12 +259,18 @@
     cursor: pointer;
 }
 
-tr:last-child {
-    border-bottom: 1px solid var(--accent-color);
-}
-
 .prune-btn.disabled {
     pointer-events: none;
     opacity: 0.5;
-    transition: opacity 0.3s ease;
+}
+
+.content-card.dashboard {
+    max-height: 380px;
+}
+
+@media (max-width: 768px) {
+    .load-average {
+        flex-direction: column;
+        align-items: flex-start;
+    }
 }

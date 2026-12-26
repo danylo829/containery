@@ -3,8 +3,23 @@ import os
 import socket
 
 from app.core.extensions import docker
-from app.lib.common import format_docker_timestamp
+from app.lib.common import format_docker_timestamp, is_sensitive_env_key
 from app.lib.hosts import find_on_host
+
+
+_MAX_LOG_TAIL = 10000
+
+
+def parse_log_tail(raw) -> str:
+    if raw == 'all':
+        return 'all'
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return '100'
+    if value < 0:
+        return '100'
+    return str(min(value, _MAX_LOG_TAIL))
 
 
 def _find_container(container_id):

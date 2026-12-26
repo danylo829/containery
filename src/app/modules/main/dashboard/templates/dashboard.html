@@ -14,7 +14,10 @@
 
 {% block content %}
 <div class="content-card dashboard">
-    <h3>Docker Hosts</h3>
+    <div class="card-header-row">
+        <h3>Docker Hosts</h3>
+        <a href="{{ url_for('settings.list_docker_hosts') }}" class="card-header-link">Manage</a>
+    </div>
     <div class="hosts-list-container">
         {% if hosts_data|length == 0 %}
         <div class="empty-state">
@@ -36,25 +39,19 @@
                     <tr>
                         <th>Status</th>
                         <td>
-                            <span class="host-status-dot {% if host.status == 'online' %}online{% else %}offline{% endif %}" title="{{ 'Online' if host.status == 'online' else host.error }}"></span>
+                            <span class="host-status-dot {{ 'online' if host.status == 'online' else 'offline' }}" title="{{ 'Online' if host.status == 'online' else host.error }}"></span>
                             <span>{{ 'Online' if host.status == 'online' else 'Offline' }}</span>
                         </td>
                     </tr>
                     <tr>
-                        <th>OS</th>
-                        <td>
-                            {% if host.status == 'online' and host.info.get('OperatingSystem') %}
-                                {{ host.info['OperatingSystem'] }}
-                            {% else %}
-                                -
-                            {% endif %}
-                        </td>
+                        <th>Version</th>
+                        <td>{{ 'v' ~ host.info.get('ServerVersion') if (host.status == 'online' and host.info.get('ServerVersion')) else '-' }}</td>
                     </tr>
                     <tr>
                         <th>Containers</th>
                         <td>
                             {% if host.status == 'online' and host.info.get('Containers') is not none %}
-                                {{ host.info['Containers'] }}
+                                {{ host.info.get('ContainersRunning', 0) }} / {{ host.info['Containers'] }}
                             {% else %}
                                 -
                             {% endif %}
@@ -62,13 +59,7 @@
                     </tr>
                     <tr>
                         <th>Images</th>
-                        <td>
-                            {% if host.status == 'online' and host.info.get('Images') is not none %}
-                                {{ host.info['Images'] }}
-                            {% else %}
-                                -
-                            {% endif %}
-                        </td>
+                        <td>{{ host.info['Images'] if (host.status == 'online' and host.info.get('Images') is not none) else '-' }}</td>
                     </tr>
                 </tbody>
             </table>
@@ -78,7 +69,7 @@
                     <tr>
                         <th class="col-status"></th>
                         <th>Name</th>
-                        <th>OS</th>
+                        <th>Version</th>
                         <th class="col-number">Containers</th>
                         <th class="col-number">Images</th>
                     </tr>
@@ -87,33 +78,23 @@
                     {% for host in hosts_data %}
                     <tr>
                         <td class="col-status">
-                            <span class="host-status-dot {% if host.status == 'online' %}online{% else %}offline{% endif %}" title="{{ 'Online' if host.status == 'online' else host.error }}"></span>
+                            <span class="host-status-dot {{ 'online' if host.status == 'online' else 'offline' }}" title="{{ 'Online' if host.status == 'online' else host.error }}"></span>
                         </td>
                         <td>
                             <a href="{{ url_for('main.dashboard.info', host_id=host.id) }}" class="host-name-link">
                                 {{ host.name }}
                             </a>
                         </td>
-                        <td>
-                            {% if host.status == 'online' and host.info.get('OperatingSystem') %}
-                                {{ host.info['OperatingSystem'] }}
-                            {% else %}
-                                -
-                            {% endif %}
-                        </td>
+                        <td>{{ 'v' ~ host.info.get('ServerVersion') if (host.status == 'online' and host.info.get('ServerVersion')) else '-' }}</td>
                         <td class="col-number">
                             {% if host.status == 'online' and host.info.get('Containers') is not none %}
-                                {{ host.info['Containers'] }}
+                                {{ host.info.get('ContainersRunning', 0) }} / {{ host.info['Containers'] }}
                             {% else %}
                                 -
                             {% endif %}
                         </td>
                         <td class="col-number">
-                            {% if host.status == 'online' and host.info.get('Images') is not none %}
-                                {{ host.info['Images'] }}
-                            {% else %}
-                                -
-                            {% endif %}
+                            {{ host.info['Images'] if (host.status == 'online' and host.info.get('Images') is not none) else '-' }}
                         </td>
                     </tr>
                     {% endfor %}
@@ -124,60 +105,84 @@
 </div>
 
 <div class="content-card dashboard">
-    <h3>System Load</h3>
+    <div class="card-header-row">
+        <h3>System Load</h3>
+        <span class="uptime-label" id="host-uptime">Up -</span>
+    </div>
     <div class="usage-stats">
-        <div class="usage-row">
-            <div class="cpu-usage">
-                <h4>CPU</h4>
-                <div class="progress-bar">
-                    <div class="progress progress-init"></div>
-                </div>
-                <div class="usage-text">0%</div>
+        <div class="metric-block cpu-usage">
+            <div class="metric-header">
+                <span class="metric-title">CPU</span>
+                <span class="usage-text">0%</span>
             </div>
-            <div class="ram-usage">
-                <h4>RAM</h4>
-                <div class="progress-bar">
-                    <div class="progress progress-init"></div>
-                </div>
-                <div class="usage-text">-</div>
+            <div class="progress-bar">
+                <div class="progress progress-init"></div>
             </div>
         </div>
-        <div class="usage-row">
-            <div class="load-average">
-                <h4>Load Average</h4>
-                <table class="stat-table">
-                    <tbody>
-                        <tr>
-                            <td>0.00</td>
-                            <td>0.00</td>
-                            <td>0.00</td>
-                        </tr>
-                    </tbody>
-                </table>
+
+        <div class="metric-block ram-usage">
+            <div class="metric-header">
+                <span class="metric-title">RAM</span>
+                <span class="usage-text">-</span>
             </div>
-        </div>            
+            <div class="progress-bar">
+                <div class="progress progress-init"></div>
+            </div>
+        </div>
+
+        <div class="metric-block disk-usage">
+            <div class="metric-header">
+                <span class="metric-title">Disk (/)</span>
+                <span class="usage-text">-</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress progress-init"></div>
+            </div>
+        </div>
+
+        <div class="load-average">
+            <h4>Load Average</h4>
+            <table class="stat-table">
+                <tbody>
+                    <tr>
+                        <td>0.00</td>
+                        <td>0.00</td>
+                        <td>0.00</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
-<div class="content-card dashboard ghost">
-    <div class="buttons">
-        <a href="{{ url_for('main.container.get_list') }}" class="dashboard-button">
-            {% include 'icons/containers.svg' %}  
-            <span>Containers</span>
-        </a>
-        <a href="{{ url_for('main.image.get_list') }}" class="dashboard-button">
-            {% include 'icons/images.svg' %}  
-            <span>Images</span>
-        </a>
-        <a href="{{ url_for('main.volume.get_list') }}" class="dashboard-button">
-            {% include 'icons/volumes.svg' %}  
-            <span>Volumes</span>
-        </a>
-        <a href="{{ url_for('main.network.get_list') }}" class="dashboard-button">
-            {% include 'icons/networks.svg' %}  
-            <span>Networks</span>
-        </a>
-    </div>
+<div class="kpi-grid buttons">
+    <a href="{{ url_for('main.container.get_list') }}" class="kpi-card">
+        <div class="kpi-top">
+            {% include 'icons/containers.svg' %}
+            <span class="kpi-label">Containers</span>
+        </div>
+    </a>
+
+    <a href="{{ url_for('main.image.get_list') }}" class="kpi-card">
+        <div class="kpi-top">
+            {% include 'icons/images.svg' %}
+            <span class="kpi-label">Images</span>
+        </div>
+    </a>
+
+    <a href="{{ url_for('main.volume.get_list') }}" class="kpi-card">
+        <div class="kpi-top">
+            {% include 'icons/volumes.svg' %}
+            <span class="kpi-label">Volumes</span>
+        </div>
+    </a>
+
+    <a href="{{ url_for('main.network.get_list') }}" class="kpi-card">
+        <div class="kpi-top">
+            {% include 'icons/networks.svg' %}
+            <span class="kpi-label">Networks</span>
+        </div>
+    </a>
 </div>
 
 {% if show_update_notification %}
@@ -189,7 +194,7 @@
         You are running: <strong>{{ installed_version }}</strong>
     </p>
     <p>
-        <a href="https://github.com/danylo829/containery/releases/latest" target="_blank" rel="noopener">View Release Notes</a>
+        <a href="https://github.com/danylo829/containery/releases/latest" target="_blank" rel="noopener noreferrer">View Release Notes</a>
     </p>
 </div>
 {% endif %}

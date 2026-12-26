@@ -14,43 +14,46 @@
                 <h3>{{ container.general_info.name }}</h3>
                 <div class="actions disable-on-load">
                     <div>
-                        <!-- Start Container -->
+                        {% if current_user.has_permission(Permissions.CONTAINER_START) %}
                         <a class="start-btn" data-id="{{ container.general_info.id }}" title="Start Container">
-                            {% include 'icons/start.svg' %}  
+                            {% include 'icons/start.svg' %}
                         </a>
-
-                        <!-- Stop Container -->
+                        {% endif %}
+                        {% if current_user.has_permission(Permissions.CONTAINER_STOP) %}
                         <a class="stop-btn" data-id="{{ container.general_info.id }}" title="Stop Container">
-                            {% include 'icons/stop.svg' %}  
+                            {% include 'icons/stop.svg' %}
                         </a>
-
-                        <!-- Restart Container -->
+                        {% endif %}
+                        {% if current_user.has_permission(Permissions.CONTAINER_RESTART) %}
                         <a class="restart-btn" data-id="{{ container.general_info.id }}" title="Restart Container">
-                            {% include 'icons/restart.svg' %}  
+                            {% include 'icons/restart.svg' %}
                         </a>
-                        <!-- Delete/Kill Container -->
+                        {% endif %}
+                        {% if current_user.has_permission(Permissions.CONTAINER_DELETE) %}
                         <a class="delete-btn" data-id="{{ container.general_info.id }}" title="Delete Container">
                             {% include 'icons/delete.svg' %}
                         </a>
+                        {% endif %}
                     </div>
                     <div>
-                        <!-- Terminal -->
-                        {% if not is_self or allow_self_exec %}
+                        {% if current_user.has_permission(Permissions.CONTAINER_EXEC) and (not is_self or allow_self_exec) %}
                         <a class="terminal-btn" href="{{ url_for('main.container.terminal', id=container.general_info.id) }}" title="Open Terminal">
                             {% include 'icons/terminal.svg' %}
                         </a>
                         {% endif %}
-                        <!-- Processes -->
                         <a class="processes-btn" href="{{ url_for('main.container.processes', id=container.general_info.id) }}" title="View Processes">
                             {% include 'icons/processes.svg' %}
                         </a>
-                        <!-- Logs -->
                         <a class="logs-btn" href="{{ url_for('main.container.logs', id=container.general_info.id) }}" title="View Logs">
                             {% include 'icons/logs.svg' %}
+                        </a>
+                        <a class="inspect-json-btn clickable" data-id="{{ container.general_info.id }}" title="Inspect Raw JSON">
+                            {% include 'icons/json.svg' %}
                         </a>
                     </div>
                 </div>
             </div>
+            <p><strong>ID:</strong> <code class="copy-id-pill" data-copy="{{ container.general_info.id }}" title="Click to copy full ID">{{ container.general_info.id[:12] }}</code></p>
             <p><strong>Image:</strong><a href="{{ url_for('main.image.info', id=container.image.id) }}"> {{ container.image.name }}</a></p>
             <p><strong>Status:</strong> 
                 <span class="status {{ container.general_info.status }}">
@@ -70,9 +73,21 @@
                         <tbody>
                             {% for env in container.env_vars %}
                             {% set parts = env.split('=', 1) %}
+                            {% set env_key = parts[0] %}
+                            {% set env_val = parts[1] if parts|length > 1 else '' %}
+                            {% set is_secret = is_sensitive_env_key(env_key) if is_sensitive_env_key is defined else false %}
                             <tr>
-                                <td><strong>{{ parts[0] }}</strong></td>
-                                <td>{{ parts[1] if parts|length > 1 else '' }}</td>
+                                <td><strong>{{ env_key }}</strong></td>
+                                <td>
+                                    {% if is_secret and env_val %}
+                                        <div class="env-secret-cell">
+                                            <span class="secret-value" data-secret="{{ env_val }}">••••••••</span>
+                                            <button type="button" class="secret-toggle-btn">Show</button>
+                                        </div>
+                                    {% else %}
+                                        {{ env_val }}
+                                    {% endif %}
+                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>

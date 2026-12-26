@@ -111,13 +111,27 @@ body {
 
 .search-box .inputs-box {
     display: flex;
-    gap: 1rem;
+    gap: 0.75rem;
     align-items: center;
-    width: 40vw;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
 }
 
-.search-box .inputs-box:has(#search:only-child) {
-    width: 10vw;
+.search-box .inputs-box > #search {
+    flex: 0 1 220px;
+    width: auto;
+    min-width: 150px;
+}
+
+.search-box .inputs-box > .ss-main {
+    flex: 0 1 210px;
+    width: auto;
+    min-width: 150px;
+}
+
+.search-box .inputs-box:has(#search:only-child) > #search {
+    flex: 0 1 260px;
 }
 
 .table-actions {

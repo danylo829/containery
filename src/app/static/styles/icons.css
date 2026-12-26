@@ -110,12 +110,26 @@
     transform: translateX(1px);
 }
 
+/* JSON icon */
+.actions a:hover #json-icon #brace-left {
+    transform: translateX(-1.5px);
+}
+
+.actions a:hover #json-icon #brace-right {
+    transform: translateX(1.5px);
+}
+
+.actions a:hover #json-icon .json-dot {
+    transform: scale(1.15);
+}
+
 .actions a:hover svg *,
 #logout-icon:hover #arrow,
 #clear-icon:hover *,
 #filter-clear-icon:hover *,
 #prune-icon:hover *,
 #settings-sliders-icon:hover *,
+#json-icon:hover *,
 :is(.nav-menu li a:hover, .nav-menu li.active a, .buttons a:hover) #settings-icon *,
 :is(.nav-menu li a:hover, .nav-menu li.active a, .buttons a:hover) #networks-icon *,
 :is(.nav-menu li a:hover, .nav-menu li.active a, .buttons a:hover) #containers-icon *,

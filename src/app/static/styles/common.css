@@ -129,3 +129,416 @@ hr {
 .modal-header-center {
     text-align: center;
 }
+
+/* Command Palette */
+.cmd-trigger-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: var(--radius-input);
+    border: 1px solid var(--border-color);
+    background: var(--bg-color-box);
+    color: var(--text-color);
+    font-size: 0.82rem;
+    opacity: 0.82;
+    cursor: pointer;
+    margin-right: 0.5rem;
+    transition: border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.cmd-trigger-btn:hover {
+    border-color: var(--accent-color);
+    opacity: 1;
+}
+
+.cmd-trigger-btn kbd {
+    font-family: inherit;
+    font-size: 0.72rem;
+    padding: 0.08rem 0.35rem;
+    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--text-color) 20%, transparent);
+    opacity: 0.75;
+}
+
+.cmd-palette-content {
+    width: min(460px, 92vw);
+    padding: 1rem;
+}
+
+.cmd-palette-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.7rem 0.9rem;
+    border-radius: var(--radius-input);
+    border: 1px solid var(--accent-color);
+    background: var(--bg-color);
+    color: var(--text-color);
+    font-size: 0.95rem;
+    outline: none;
+}
+
+.cmd-palette-list {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.cmd-palette-list li {
+    padding: 0.6rem 0.85rem;
+    border-radius: var(--radius-inner);
+    cursor: pointer;
+    font-size: 0.92rem;
+    transition: background-color 0.15s ease;
+}
+
+.cmd-palette-list li:hover,
+.cmd-palette-list li.selected {
+    background: color-mix(in srgb, var(--accent-color) 20%, transparent);
+    color: var(--accent-color);
+}
+
+.cmd-palette-empty {
+    text-align: center;
+    opacity: 0.65;
+    font-size: 0.88rem;
+    margin: 0.75rem 0 0.25rem;
+}
+
+/* Container ID Copy Pill & Secret Masking */
+.copy-id-pill {
+    display: inline-block;
+    padding: 0.12rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--accent-color) 14%, transparent);
+    color: var(--accent-color);
+    font-family: 'Roboto Mono', monospace;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.copy-id-pill:hover {
+    background: color-mix(in srgb, var(--accent-color) 26%, transparent);
+}
+
+.env-secret-cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.secret-toggle-btn {
+    padding: 0.15rem 0.5rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-color);
+    font-size: 0.74rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    opacity: 0.8;
+}
+
+.secret-toggle-btn:hover {
+    border-color: var(--accent-color);
+    color: var(--accent-color);
+    opacity: 1;
+}
+
+/* Reusable UX Utilities */
+.bool-pill {
+    display: inline-block;
+    padding: 0.12rem 0.55rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+.bool-pill.yes {
+    background: color-mix(in srgb, var(--success) 18%, transparent);
+    color: var(--success);
+}
+
+.bool-pill.no {
+    background: color-mix(in srgb, var(--text-color) 10%, transparent);
+    opacity: 0.75;
+}
+
+.code-inline {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 0.84rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--text-color) 8%, transparent);
+    word-break: break-all;
+}
+
+.state-filter-bar {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0;
+    flex-shrink: 0;
+}
+
+.state-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.28rem 0.75rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-color);
+    font-size: 0.82rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+    font-variant-numeric: tabular-nums;
+}
+
+.state-pill:hover {
+    border-color: var(--accent-color);
+    text-decoration: none;
+    color: var(--text-color);
+}
+
+.state-pill.active {
+    border-color: var(--accent-color);
+    background: color-mix(in srgb, var(--accent-color) 18%, transparent);
+    color: var(--accent-color);
+}
+
+.state-pill.running.active {
+    border-color: var(--success);
+    background: color-mix(in srgb, var(--success) 18%, transparent);
+    color: var(--success);
+}
+
+.state-pill.stopped.active {
+    border-color: var(--error);
+    background: color-mix(in srgb, var(--error) 18%, transparent);
+    color: var(--error);
+}
+
+.user-subtext {
+    display: block;
+    font-size: 0.78rem;
+    opacity: 0.65;
+    margin-top: 0.1rem;
+}
+
+tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+tbody tr:hover {
+    background-color: color-mix(in srgb, var(--accent-color) 6%, transparent);
+}
+
+.recheck-host-btn {
+    padding: 0.15rem 0.55rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-color);
+    font-size: 0.74rem;
+    cursor: pointer;
+    margin-left: 0.4rem;
+    transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.recheck-host-btn:hover {
+    border-color: var(--accent-color);
+    color: var(--accent-color);
+}
+
+/* Bulk Action Bar & Custom Styled Checkboxes */
+.col-select {
+    width: 38px;
+    text-align: center;
+}
+
+.col-select input[type="checkbox"] {
+    display: inline-block;
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    margin: 0;
+    border-radius: 5px;
+    border: 1.5px solid color-mix(in srgb, var(--text-color) 35%, transparent);
+    background-color: transparent;
+    vertical-align: middle;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.col-select input[type="checkbox"]:hover {
+    border-color: var(--accent-color);
+}
+
+.col-select input[type="checkbox"]:checked,
+.col-select input[type="checkbox"]:indeterminate {
+    background-color: var(--accent-color);
+    border-color: var(--accent-color);
+}
+
+.col-select input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 2px;
+    width: 4px;
+    height: 8px;
+    border: solid var(--bg-color);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.col-select input[type="checkbox"]:indeterminate::after {
+    content: "";
+    position: absolute;
+    left: 3.5px;
+    top: 6.5px;
+    width: 8px;
+    height: 2px;
+    border-radius: 1px;
+    background-color: var(--bg-color);
+}
+
+.bulk-action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    max-height: 0;
+    opacity: 0;
+    padding: 0 0.9rem;
+    margin-bottom: 0;
+    border-radius: var(--radius-input);
+    border: 0 solid var(--border-color);
+    background: color-mix(in srgb, var(--accent-color) 10%, transparent);
+    overflow: hidden;
+    pointer-events: none;
+    transition: max-height 0.22s ease, opacity 0.2s ease, padding 0.22s ease, margin-bottom 0.22s ease, border-width 0.22s ease;
+}
+
+.bulk-action-bar.open {
+    max-height: 60px;
+    opacity: 1;
+    padding: 0.55rem 0.9rem;
+    margin-bottom: 0.75rem;
+    border-width: 1px;
+    pointer-events: auto;
+}
+
+.ss-content {
+    z-index: 2000 !important;
+}
+
+.bulk-count {
+    font-size: 0.85rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.bulk-buttons {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.btn-compact {
+    padding: 0.3rem 0.7rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+    background: var(--bg-color);
+    color: var(--text-color);
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-compact:hover {
+    border-color: var(--accent-color);
+    color: var(--accent-color);
+}
+
+.btn-compact.danger:hover {
+    border-color: var(--error);
+    color: var(--error);
+}
+
+/* Form & JSON Modals */
+.form-modal-content {
+    width: min(440px, 92vw);
+    overflow: visible;
+    position: relative;
+}
+
+.modal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.modal-form .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.modal-form .form-group-inline {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.25rem 0;
+}
+
+.toggle-label {
+    font-size: 0.95rem;
+    color: var(--text-color);
+}
+
+.modal-form input[type="text"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--radius-input);
+    border: 1px solid var(--border-color);
+    background: var(--bg-color);
+    color: var(--text-color);
+    font-size: 0.9rem;
+}
+
+.modal-form .ss-main {
+    width: 100%;
+}
+
+.json-modal-content {
+    width: min(760px, 94vw);
+}
+
+.json-viewer {
+    max-height: 62vh;
+    overflow: auto;
+    padding: 0.9rem;
+    margin: 0.5rem 0 0;
+    border-radius: var(--radius-inner);
+    background: var(--terminal-bg);
+    color: var(--terminal-fg);
+    font-family: 'Roboto Mono', monospace;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+}

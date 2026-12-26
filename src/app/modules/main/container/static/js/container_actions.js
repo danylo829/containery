@@ -23,3 +23,28 @@ function bindContainerAction(selector, action) {
 bindContainerAction('.start-btn', 'start');
 bindContainerAction('.restart-btn', 'restart');
 bindContainerAction('.stop-btn', 'stop');
+
+document.querySelectorAll('.inspect-json-btn').forEach(btn => {
+    btn.addEventListener('click', async function() {
+        const id = this.getAttribute('data-id');
+        if (!id) return;
+        showSpinner();
+        try {
+            const resp = await fetch(`/container/api/${encodeURIComponent(id)}/inspect`);
+            const data = await parseResponseBody(resp);
+            hideSpinner();
+            if (!resp.ok || !data) {
+                if (typeof showFlashMessage === 'function') {
+                    showFlashMessage((data && data.message) || 'Failed to load inspect data.', 'error');
+                }
+                return;
+            }
+            openJsonModal(`Inspect ${id.slice(0, 12)}`, data);
+        } catch {
+            hideSpinner();
+            if (typeof showFlashMessage === 'function') {
+                showFlashMessage('Failed to load inspect data.', 'error');
+            }
+        }
+    });
+});

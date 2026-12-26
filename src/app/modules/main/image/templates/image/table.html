@@ -19,6 +19,9 @@
             </a>
         {% endif %}
         {% if current_user.has_permission(Permissions.IMAGE_DELETE) %}
+            <a class="pull-image-btn clickable" title="Pull image">
+                {% include 'icons/add.svg' %}
+            </a>
             <a class="prune-btn" title="Prune unused images">
                 {% include 'icons/prune.svg' %}
             </a>
@@ -37,10 +40,22 @@
         {% endif %}
     {% endset %}
     {{ box_top_panel(extra_buttons, extra_inputs) }}
+    {% if rows | length > 0 %}
+    {% if current_user.has_permission(Permissions.IMAGE_DELETE) %}
+    <div id="bulk-action-bar" class="bulk-action-bar">
+        <span id="bulk-selected-count" class="bulk-count">0 selected</span>
+        <div class="bulk-buttons">
+            <button type="button" class="btn-compact bulk-btn danger" data-action="delete">Delete</button>
+        </div>
+    </div>
+    {% endif %}
     <div class="table-box">
         <table id="image-table" data-total-pages="{{ pagination.total_pages }}" data-current-page="{{ pagination.page }}">
             <thead>
                 <tr>
+                    {% if current_user.has_permission(Permissions.IMAGE_DELETE) %}
+                    <th class="col-select"><input type="checkbox" id="select-all-rows" aria-label="Select all images"></th>
+                    {% endif %}
                     <th data-sort="repo_tags">Repo</th>
                     <th data-sort="created">Created</th>
                     <th data-sort="size">Size (MB)</th>
@@ -49,6 +64,9 @@
             <tbody id="image-list">
                 {% for row in rows %}
                 <tr>
+                    {% if current_user.has_permission(Permissions.IMAGE_DELETE) %}
+                    <td class="col-select"><input type="checkbox" class="row-select" value="{{ row.id }}" aria-label="Select {{ row.repo_tags }}"></td>
+                    {% endif %}
                     <td><a href="{{ url_for('main.image.info', id=row.id) }}">{{ row.repo_tags }}</a></td>
                     <td>{{ row.created }}</td>
                     <td>{{ row.size }}</td>
@@ -58,5 +76,11 @@
         </table>
     </div>
     {{ render_pagination(pagination) }}
+    {% else %}
+    <div class="empty-state">
+        <h2>No images found</h2>
+        <p>Check <a href="{{ url_for('settings.list_docker_hosts') }}">docker hosts settings</a> and filters.</p>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

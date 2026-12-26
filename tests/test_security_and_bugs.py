@@ -117,7 +117,7 @@ class TestAuthAndRbac(ContaineryTestCase):
         resp_get = self.client.get('/auth/logout')
         self.assertEqual(resp_get.status_code, 405)
 
-        token = self.get_csrf_token('/dashboard/')
+        token = self.get_csrf_token('/user/profile')
         resp_post = self.client.post('/auth/logout', data={'csrf_token': token})
         self.assertIn(resp_post.status_code, (302, 303))
 
@@ -142,7 +142,7 @@ class TestAuthAndRbac(ContaineryTestCase):
         low_user = self.create_user('viewer', role=low_role)
         self.login_as(low_user)
 
-        token = self.get_csrf_token('/dashboard/')
+        token = self.get_csrf_token('/user/profile')
         resp = self.client.post('/dashboard/api/prune', headers={'X-CSRFToken': token, 'Accept': 'application/json'})
         self.assertEqual(resp.status_code, 403)
 
@@ -268,7 +268,7 @@ class TestSettingsAndMain(ContaineryTestCase):
     def test_container_api_blocks_self_stop_and_returns_json(self):
         admin = self.create_admin()
         self.login_as(admin)
-        token = self.get_csrf_token('/dashboard/')
+        token = self.get_csrf_token('/user/profile')
         resp = self.client.post('/container/api/containery/stop', headers={'X-CSRFToken': token})
         self.assertEqual(resp.status_code, 403)
 
@@ -286,3 +286,259 @@ class TestSettingsAndMain(ContaineryTestCase):
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
         self.assertIn('const intervalSeconds = 5;', html)
+        self.assertIn('kpi-grid buttons', html)
+        self.assertNotIn('kpi-sub', html)
+        self.assertNotIn('kpi-value', html)
+        self.assertIn('stat-table', html)
+        self.assertNotIn('load-lbl', html)
+        self.assertIn('cmd-palette-modal', html)
+        self.assertNotIn('cpu-sparkline', html)
+        self.assertLess(html.index('System Load'), html.index('kpi-grid'))
+
+    def test_dashboard_usage_includes_disk_and_uptime(self):
+        admin = self.create_admin()
+        self.login_as(admin)
+        resp = self.client.get('/dashboard/api/usage')
+        self.assertEqual(resp.status_code, 200)
+        data = resp.get_json()
+        for key in ('cpu', 'ram_percent', 'disk_percent', 'disk_used_gb', 'disk_total_gb', 'uptime_seconds', 'load_average'):
+            self.assertIn(key, data)
+
+    def test_container_api_logs_requires_permission_and_returns_json(self):
+        self.create_admin()
+        viewer_role = self.create_role('no_logs', [])
+        viewer = self.create_user('no_logs', role=viewer_role)
+        self.login_as(viewer)
+        denied = self.client.get('/container/api/abc123def456/logs')
+        self.assertEqual(denied.status_code, 403)
+
+        admin = User.query.filter_by(username='admin').first()
+        self.login_as(admin)
+        fake_host = DockerHost(id=1, name='local', url='unix:///var/run/docker.sock', enabled=True)
+        with patch('app.modules.main.container.api.routes.find_on_host', return_value=(fake_host, MagicMock())), \
+             patch('app.modules.main.container.api.routes.docker.get_logs', return_value=([{'type': 'stdout', 'message': 'hi\n'}], 200)):
+            resp = self.client.get('/container/api/abc123def456/logs?tail=50&stream=stdout')
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.get_json()
+        self.assertEqual(payload['logs'], 'hi\n')
+        self.assertEqual(payload['tail'], '50')
+        self.assertEqual(payload['stream'], 'stdout')
+
+    def test_container_info_masks_sensitive_env_vars(self):
+        admin = self.create_admin()
+        self.login_as(admin)
+        fake_host = DockerHost(id=1, name='local', url='unix:///var/run/docker.sock', enabled=True)
+        fake_inspect = MagicMock()
+        fake_inspect.json.return_value = {
+            'Id': 'abcdef1234567890',
+            'Name': '/demo',
+            'Created': '2026-01-01T00:00:00Z',
+            'Image': 'sha256:123',
+            'State': {'Status': 'running'},
+            'HostConfig': {'RestartPolicy': {'Name': 'always'}},
+            'Config': {
+                'Image': 'nginx:latest',
+                'Env': ['DB_PASSWORD=supersecretvalue', 'APP_MODE=prod'],
+                'Labels': {},
+            },
+            'Mounts': [],
+            'NetworkSettings': {'Networks': {}, 'Ports': {}},
+        }
+        with patch('app.modules.main.container.routes.container.find_on_host', return_value=(fake_host, fake_inspect)):
+            resp = self.client.get('/container/abcdef1234567890')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn('••••••••', html)
+        self.assertIn('secret-toggle-btn', html)
+        self.assertIn('copy-id-pill', html)
+        self.assertIn('json-icon', html)
+        self.assertIn('APP_MODE', html)
+        self.assertIn('prod', html)
+
+    def test_container_list_state_filter_and_counts(self):
+        admin = self.create_admin()
+        self.login_as(admin)
+        host = self.create_host('local', 'unix:///var/run/docker.sock', True)
+        fake_resp = MagicMock()
+        fake_resp.json.return_value = [
+            {'Id': '111111111111', 'Names': ['/web'], 'State': 'running', 'Status': 'Up 2m', 'Created': 1700000000, 'Image': 'nginx', 'ImageID': 'sha256:a', 'Labels': {}, 'Ports': []},
+            {'Id': '222222222222', 'Names': ['/job'], 'State': 'exited', 'Status': 'Exited (0)', 'Created': 1700000000, 'Image': 'alpine', 'ImageID': 'sha256:b', 'Labels': {}, 'Ports': []},
+        ]
+        with patch('app.modules.main.container.routes.list.fetch_host_resources', return_value=(fake_resp.json.return_value, [host], [])):
+            resp_all = self.client.get('/container/list')
+            html_all = resp_all.get_data(as_text=True)
+            self.assertEqual(resp_all.status_code, 200)
+            self.assertIn('All (2)', html_all)
+            self.assertIn('Running (1)', html_all)
+            self.assertIn('Stopped (1)', html_all)
+
+            resp_run = self.client.get('/container/list?state=running')
+            html_run = resp_run.get_data(as_text=True)
+            self.assertIn('web', html_run)
+            self.assertNotIn('Exited (0)', html_run)
+
+    def test_image_info_untagged_and_secret_masking(self):
+        admin = self.create_admin()
+        self.login_as(admin)
+        host = self.create_host('local', 'unix:///var/run/docker.sock', True)
+        fake_inspect = MagicMock()
+        fake_inspect.json.return_value = {
+            'Id': 'sha256:abcdef1234567890',
+            'Architecture': 'amd64',
+            'Os': 'linux',
+            'Size': 1048576,
+            'RepoTags': [],
+            'Config': {'Env': ['API_TOKEN=topsecret'], 'Cmd': ['nginx', '-g', 'daemon off;']},
+        }
+        with patch('app.modules.main.image.routes.find_on_host', return_value=(host, fake_inspect)):
+            resp = self.client.get('/image/sha256:abcdef1234567890')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn('Unnamed Image', html)
+        self.assertIn('copy-id-pill', html)
+        self.assertIn('••••••••', html)
+        self.assertNotIn('topsecret<', html)
+
+    def test_network_info_renders_bool_pills_and_copy_id(self):
+        admin = self.create_admin()
+        self.login_as(admin)
+        host = self.create_host('local', 'unix:///var/run/docker.sock', True)
+        fake_inspect = MagicMock()
+        fake_inspect.json.return_value = {
+            'Id': 'net1234567890abcdef',
+            'Name': 'app-net',
+            'Created': '2026-01-01T00:00:00Z',
+            'Scope': 'local',
+            'Driver': 'bridge',
+            'EnableIPv6': False,
+            'Internal': True,
+            'Attachable': True,
+            'Ingress': False,
+            'IPAM': {'Config': [{'Subnet': '172.20.0.0/16'}]},
+        }
+        with patch('app.modules.main.network.routes.find_on_host', return_value=(host, fake_inspect)):
+            resp = self.client.get('/network/net1234567890abcdef')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn('copy-id-pill', html)
+        self.assertIn('bool-pill yes', html)
+        self.assertIn('bool-pill no', html)
+        self.assertIn('172.20.0.0/16', html)
+
+    def test_container_bulk_actions_and_inspect(self):
+        admin = self.create_admin()
+        self.login_as(admin)
+        host = self.create_host('local', 'unix:///var/run/docker.sock', True)
+        token = self.get_csrf_token('/user/profile')
+
+        with patch('app.modules.main.container.api.routes.find_on_host', return_value=(host, MagicMock())), \
+             patch('app.modules.main.container.api.routes.docker.stop_container', return_value=(MagicMock(), 204)):
+            resp = self.client.post(
+                '/container/api/bulk',
+                json={'action': 'stop', 'ids': ['containery', 'abc123def456']},
+                headers={'X-CSRFToken': token},
+            )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.get_json()
+        self.assertEqual(data['succeeded'], 1)
+        self.assertEqual(data['failed'], 1)
+
+        fake_inspect = MagicMock()
+        fake_inspect.json.return_value = {'Id': 'abc123def456', 'Name': '/web'}
+        with patch('app.modules.main.container.api.routes.find_on_host', return_value=(host, fake_inspect)):
+            insp = self.client.get('/container/api/abc123def456/inspect')
+        self.assertEqual(insp.status_code, 200)
+        self.assertEqual(insp.get_json()['Name'], '/web')
+
+    def test_pull_image_and_create_volume_network(self):
+        admin = self.create_admin()
+        self.login_as(admin)
+        self.create_host('local', 'unix:///var/run/docker.sock', True)
+        token = self.get_csrf_token('/user/profile')
+
+        with patch('app.modules.main.image.api.routes.docker.pull_image', return_value=(MagicMock(), 200)):
+            r_img = self.client.post('/image/api/pull', json={'image': 'nginx:alpine'}, headers={'X-CSRFToken': token})
+        self.assertEqual(r_img.status_code, 200)
+
+        with patch('app.modules.main.volume.api.routes.docker.create_volume', return_value=(MagicMock(), 201)):
+            r_vol = self.client.post('/volume/api/create', json={'name': 'app_data', 'driver': 'local'}, headers={'X-CSRFToken': token})
+        self.assertEqual(r_vol.status_code, 201)
+
+        with patch('app.modules.main.network.api.routes.docker.create_network', return_value=(MagicMock(), 201)):
+            r_net = self.client.post('/network/api/create', json={'name': 'app_net', 'driver': 'bridge', 'internal': True}, headers={'X-CSRFToken': token})
+        self.assertEqual(r_net.status_code, 201)
+
+    def test_run_container_create_and_validation(self):
+        admin = self.create_admin()
+        self.login_as(admin)
+        self.create_host('local', 'unix:///var/run/docker.sock', True)
+        token = self.get_csrf_token('/user/profile')
+
+        bad_port = self.client.post(
+            '/container/api/create',
+            json={'image': 'nginx:alpine', 'ports': '99999:80'},
+            headers={'X-CSRFToken': token},
+        )
+        self.assertEqual(bad_port.status_code, 400)
+
+        fake_nets = MagicMock()
+        fake_nets.json.return_value = [{'Name': 'app_net', 'Driver': 'bridge'}, {'Name': 'bridge', 'Driver': 'bridge'}]
+        with patch('app.modules.main.container.api.routes.docker.get_networks', return_value=(fake_nets, 200)):
+            net_resp = self.client.get('/container/api/networks')
+        self.assertEqual(net_resp.status_code, 200)
+        self.assertEqual([n['name'] for n in net_resp.get_json()['networks']], ['app_net', 'bridge'])
+
+        fake_create = MagicMock()
+        fake_create.json.return_value = {'Id': 'deadbeef1234567890'}
+        with patch('app.modules.main.container.api.routes.docker.create_container', return_value=(fake_create, 201)) as mock_create, \
+             patch('app.modules.main.container.api.routes.docker.start_container', return_value=(MagicMock(), 204)) as mock_start:
+            resp = self.client.post(
+                '/container/api/create',
+                json={
+                    'image': 'nginx:alpine',
+                    'name': 'demo-web',
+                    'ports': '8080:80, 8443:443/tcp',
+                    'env': 'FOO=bar, BAZ=qux',
+                    'network': 'app_net',
+                    'restart_policy': 'unless-stopped',
+                    'start': True,
+                },
+                headers={'X-CSRFToken': token},
+            )
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.get_json()['id'], 'deadbeef1234567890')
+        mock_create.assert_called_once()
+        mock_start.assert_called_once()
+        kwargs = mock_create.call_args.kwargs
+        self.assertEqual(kwargs['port_bindings'], {'80/tcp': [{'HostPort': '8080'}], '443/tcp': [{'HostPort': '8443'}]})
+        self.assertEqual(kwargs['env'], ['FOO=bar', 'BAZ=qux'])
+        self.assertEqual(kwargs['network'], 'app_net')
+
+    def test_image_network_volume_bulk_delete(self):
+        admin = self.create_admin()
+        self.login_as(admin)
+        host = self.create_host('local', 'unix:///var/run/docker.sock', True)
+        token = self.get_csrf_token('/user/profile')
+
+        for path, inspect_target, delete_target, ids in (
+            ('/image/api/bulk', 'app.modules.main.image.api.routes.find_on_host', 'app.modules.main.image.api.routes.docker.delete_image', ['img1', 'img2']),
+            ('/network/api/bulk', 'app.modules.main.network.api.routes.find_on_host', 'app.modules.main.network.api.routes.docker.delete_network', ['net1']),
+            ('/volume/api/bulk', 'app.modules.main.volume.api.routes.find_on_host', 'app.modules.main.volume.api.routes.docker.delete_volume', ['vol1']),
+        ):
+            with patch('app.modules.main.helpers.find_on_host', return_value=(host, MagicMock())), \
+                 patch(delete_target, return_value=(MagicMock(), 204)):
+                resp = self.client.post(path, json={'action': 'delete', 'ids': ids}, headers={'X-CSRFToken': token})
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.get_json()['succeeded'], len(ids))
+
+    def test_about_page_shows_instance_info_and_shortcuts(self):
+        admin = self.create_admin()
+        self.login_as(admin)
+        self.create_host('local', 'unix:///var/run/docker.sock', True)
+        resp = self.client.get('/about')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn('Instance', html)
+        self.assertIn('Keyboard Shortcuts', html)
+        self.assertIn('Documentation', html)
+        self.assertIn('Report Issue', html)

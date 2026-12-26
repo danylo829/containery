@@ -1,14 +1,42 @@
 import json
 
-from flask import request
+from flask import jsonify, request
 
 from app.core.decorators import permission
 from app.core.extensions import docker
 from app.lib.common import bytes_to_human_readable
-from app.modules.main.helpers import execute_resource_action, prune_across_hosts
+from app.lib.hosts import extract_docker_error
+from app.modules.main.helpers import execute_bulk_delete, execute_resource_action, prune_across_hosts, resolve_target_host
 from app.modules.user.models import Permissions
 
 from . import api
+
+
+@api.route('/pull', methods=['POST'])
+@permission(Permissions.IMAGE_DELETE)
+def pull():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'message': 'Invalid request body.'}), 400
+
+    image_ref = str(data.get('image') or '').strip()
+    if not image_ref:
+        return jsonify({'message': 'Image reference is required.'}), 400
+
+    host = resolve_target_host(data.get('host_id'))
+    if not host:
+        return jsonify({'message': 'Docker host not found.'}), 404
+
+    response, status_code = docker.pull_image(image_ref, host=host)
+    if status_code in range(200, 300):
+        return jsonify({'message': f"Pulled image '{image_ref}' on {host.name}."}), 200
+    return jsonify({'message': extract_docker_error(response, 'Failed to pull image.')}), status_code
+
+
+@api.route('/bulk', methods=['POST'])
+@permission(Permissions.IMAGE_DELETE)
+def bulk():
+    return execute_bulk_delete(docker.inspect_image, docker.delete_image, 'Image')
 
 
 @api.route('/<id>/delete', methods=['DELETE'])

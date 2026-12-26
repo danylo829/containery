@@ -16,8 +16,8 @@
         <table id="roles-table" data-total-pages="{{ pagination.total_pages }}" data-current-page="{{ pagination.page }}">
             <thead>
                 <tr>
-                    <th data-sort="roles">Role</th>
-                    <th data-sort="users">Users</th>
+                    <th data-sort="name">Role</th>
+                    <th>Users</th>
                     <th data-sort="created_at">Created at</th>
                 </tr>
             </thead>
@@ -25,7 +25,7 @@
                 {% for role in roles %}
                     <tr>
                         <td><a href="{{ url_for('user.view_role', id=role.id) }}">{{ role.name }}</a></td>
-                        <td>{{ role.get_user_count() }}</td>
+                        <td><span class="badge">{{ role.get_user_count() }}</span></td>
                         <td>{{ common.format_unix_timestamp(role.created_at) }}</td>
                     </tr>
                 {% endfor %}

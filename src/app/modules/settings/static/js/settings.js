@@ -1,13 +1,9 @@
 // Docker Hosts Management
 const statusElems = document.querySelectorAll('.status');
-let pendingStatusChecks = statusElems.length;
+let pendingStatusChecks = 0;
 
-if (pendingStatusChecks > 0) {
-    showSpinner();
-    disableAllActions();
-}
-
-statusElems.forEach(statusElem => {
+function checkHostStatus(statusElem) {
+    if (!statusElem) return;
     const id = statusElem.getAttribute('data-id');
     const versionSpan = document.getElementById(`version-${id}`);
     const checkStartedAt = Date.now();
@@ -15,6 +11,12 @@ statusElems.forEach(statusElem => {
     statusElem.textContent = 'Loading';
     statusElem.classList.remove('unknown', 'online', 'offline');
     statusElem.classList.add('loading');
+
+    if (pendingStatusChecks === 0) {
+        showSpinner();
+        disableAllActions();
+    }
+    pendingStatusChecks += 1;
 
     fetch(`/settings/docker-hosts/check/${encodeURIComponent(id)}`)
     .then(async response => {
@@ -54,9 +56,19 @@ statusElems.forEach(statusElem => {
     .finally(() => {
         pendingStatusChecks -= 1;
         if (pendingStatusChecks <= 0) {
+            pendingStatusChecks = 0;
             hideSpinner();
             enableAllActions();
         }
+    });
+}
+
+statusElems.forEach(checkHostStatus);
+
+document.querySelectorAll('.recheck-host-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const id = this.getAttribute('data-id');
+        checkHostStatus(document.getElementById(`status-${id}`));
     });
 });
 

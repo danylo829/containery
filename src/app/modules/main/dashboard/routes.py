@@ -11,6 +11,31 @@ import app.modules.main.dashboard.utils as utils
 from . import dashboard
 
 
+def _build_dashboard_summary(hosts_data: list[dict]) -> dict:
+    online_hosts = [h for h in hosts_data if h['status'] == 'online']
+    running = sum(int(h['info'].get('ContainersRunning') or 0) for h in online_hosts)
+    stopped = sum(int(h['info'].get('ContainersStopped') or 0) for h in online_hosts)
+    paused = sum(int(h['info'].get('ContainersPaused') or 0) for h in online_hosts)
+    total_containers = sum(int(h['info'].get('Containers') or 0) for h in online_hosts)
+    total_images = sum(int(h['info'].get('Images') or 0) for h in online_hosts)
+    total_cpus = sum(int(h['info'].get('NCPU') or 0) for h in online_hosts)
+    total_mem_bytes = sum(int(h['info'].get('MemTotal') or 0) for h in online_hosts)
+    running_pct = round((running / total_containers) * 100) if total_containers else 0
+
+    return {
+        'hosts_total': len(hosts_data),
+        'hosts_online': len(online_hosts),
+        'containers_total': total_containers,
+        'containers_running': running,
+        'containers_stopped': stopped,
+        'containers_paused': paused,
+        'containers_running_pct': running_pct,
+        'images_total': total_images,
+        'total_cpus': total_cpus,
+        'total_mem_gb': round(total_mem_bytes / (1024 ** 3), 1),
+    }
+
+
 @dashboard.route('/', methods=['GET'])
 def index():
     hosts_data = []
@@ -31,11 +56,13 @@ def index():
             })
 
     hosts_data.sort(key=lambda h: h['name'].lower())
+    summary = _build_dashboard_summary(hosts_data)
     latest_version, show_update_notification = utils.check_for_update()
 
     return render_template(
         'dashboard.html',
         hosts_data=hosts_data,
+        summary=summary,
         page_title='Dashboard',
         show_update_notification=show_update_notification,
         latest_version=latest_version,

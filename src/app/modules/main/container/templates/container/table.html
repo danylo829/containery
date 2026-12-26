@@ -24,6 +24,11 @@
         <a class="settings-btn" title="Open list settings (M)">
             {% include 'icons/settings_sliders.svg' %}
         </a>
+        {% if current_user.has_permission(Permissions.CONTAINER_START) %}
+            <a class="run-container-btn clickable" title="Run container">
+                {% include 'icons/add.svg' %}
+            </a>
+        {% endif %}
         {% if current_user.has_permission(Permissions.CONTAINER_DELETE) %}
             <a class="prune-btn" title="Prune unused containers">
                 {% include 'icons/prune.svg' %}
@@ -52,15 +57,51 @@
             {% endfor %}
         </select>
         {% endif %}
+        {% if state_counts is defined and state_counts.all > 0 %}
+        <div class="state-filter-bar">
+            {% set base_args = request.args.to_dict(flat=True) %}
+            {% set _ = base_args.pop('page', None) %}
+            {% set all_args = base_args.copy() %}{% set _ = all_args.pop('state', None) %}
+            {% set run_args = base_args.copy() %}{% set _ = run_args.update({'state': 'running'}) %}
+            {% set stop_args = base_args.copy() %}{% set _ = stop_args.update({'state': 'stopped'}) %}
+            <a href="{{ url_for('main.container.get_list', **all_args) }}" class="state-pill {{ 'active' if selected_state == 'all' else '' }}">
+                All ({{ state_counts.all }})
+            </a>
+            <a href="{{ url_for('main.container.get_list', **run_args) }}" class="state-pill running {{ 'active' if selected_state == 'running' else '' }}">
+                Running ({{ state_counts.running }})
+            </a>
+            <a href="{{ url_for('main.container.get_list', **stop_args) }}" class="state-pill stopped {{ 'active' if selected_state == 'stopped' else '' }}">
+                Stopped ({{ state_counts.stopped }})
+            </a>
+        </div>
+        {% endif %}
     {% endset %}
     {{ box_top_panel(extra_buttons, extra_inputs) }}
 
     {% if rows | length > 0 %}
+    <div id="bulk-action-bar" class="bulk-action-bar">
+        <span id="bulk-selected-count" class="bulk-count">0 selected</span>
+        <div class="bulk-buttons">
+            {% if current_user.has_permission(Permissions.CONTAINER_START) %}
+            <button type="button" class="btn-compact bulk-btn" data-action="start">Start</button>
+            {% endif %}
+            {% if current_user.has_permission(Permissions.CONTAINER_STOP) %}
+            <button type="button" class="btn-compact bulk-btn" data-action="stop">Stop</button>
+            {% endif %}
+            {% if current_user.has_permission(Permissions.CONTAINER_RESTART) %}
+            <button type="button" class="btn-compact bulk-btn" data-action="restart">Restart</button>
+            {% endif %}
+            {% if current_user.has_permission(Permissions.CONTAINER_DELETE) %}
+            <button type="button" class="btn-compact bulk-btn danger" data-action="delete">Delete</button>
+            {% endif %}
+        </div>
+    </div>
     <div class="table-box">
         {% set columns = container_columns_setting %}
         <table id="container-table" data-total-pages="{{ pagination.total_pages }}" data-current-page="{{ pagination.page }}">
             <thead>
                 <tr>
+                    <th class="col-select"><input type="checkbox" id="select-all-rows" aria-label="Select all containers"></th>
                     {% for col in columns if col.enabled %}
                         <th data-sort="{{ col.name | lower | replace(' ', '_') }}">
                             {{ col.name }}
@@ -72,6 +113,7 @@
             <tbody id="container-list">
                 {% for row in rows %}
                 <tr>
+                    <td class="col-select"><input type="checkbox" class="row-select" value="{{ row.id }}" aria-label="Select {{ row.name }}"></td>
                     {% for col in columns if col.enabled %}
                         {% set col_property = col.name | lower | replace(' ', '_') %}
                         {% if col_property == 'name' %}

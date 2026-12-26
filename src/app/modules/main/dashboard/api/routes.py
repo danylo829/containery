@@ -1,4 +1,5 @@
 import json
+import time
 
 from flask import jsonify, session
 import psutil
@@ -16,16 +17,32 @@ from . import api
 def get_usage():
     cpu_usage = psutil.cpu_percent(interval=None)
     vm = psutil.virtual_memory()
-    ram_usage_percent = vm.percent
-    ram_usage_absolute = round(vm.used / 1024 / 1024 / 1024, 2)
-    ram_total = round(vm.total / 1024 / 1024 / 1024, 2)
     load_average = psutil.getloadavg()
+
+    try:
+        du = psutil.disk_usage('/')
+        disk_percent = du.percent
+        disk_used_gb = round(du.used / (1024 ** 3), 2)
+        disk_total_gb = round(du.total / (1024 ** 3), 2)
+    except OSError:
+        disk_percent = 0.0
+        disk_used_gb = 0.0
+        disk_total_gb = 0.0
+
+    try:
+        uptime_seconds = max(0, int(time.time() - psutil.boot_time()))
+    except OSError:
+        uptime_seconds = 0
 
     return jsonify(
         cpu=cpu_usage,
-        ram_percent=ram_usage_percent,
-        ram_absolute=ram_usage_absolute,
-        ram_total=ram_total,
+        ram_percent=vm.percent,
+        ram_absolute=round(vm.used / (1024 ** 3), 2),
+        ram_total=round(vm.total / (1024 ** 3), 2),
+        disk_percent=disk_percent,
+        disk_used_gb=disk_used_gb,
+        disk_total_gb=disk_total_gb,
+        uptime_seconds=uptime_seconds,
         load_average=load_average,
     )
 

@@ -75,6 +75,19 @@ def get_list():
             continue
         rows.append(_build_container_row(item, host_map, request_hostname))
 
+    state_counts = {
+        'all': len(rows),
+        'running': sum(1 for r in rows if r['state'] == 'running'),
+        'stopped': sum(1 for r in rows if r['state'] != 'running'),
+    }
+    selected_state = request.args.get('state', 'all').strip().lower()
+    if selected_state == 'running':
+        rows = [r for r in rows if r['state'] == 'running']
+    elif selected_state == 'stopped':
+        rows = [r for r in rows if r['state'] != 'running']
+    else:
+        selected_state = 'all'
+
     rows, pagination = paginate_and_sort_list(
         rows, request,
         search_fields=['name', 'id', 'image', 'state', 'status'],
@@ -91,6 +104,8 @@ def get_list():
         rows=rows,
         composes=composes,
         selected_composes=selected_composes,
+        selected_state=selected_state,
+        state_counts=state_counts,
         docker_hosts=docker_hosts,
         selected_docker_hosts_ids=selected_docker_hosts_ids,
         container_columns_setting=container_columns_setting,

@@ -6,6 +6,12 @@ from urllib.parse import urljoin, urlparse
 
 _MAX_PER_PAGE = 200
 _FORBIDDEN_CSS_URL_CHARS = ("'", '"', '\\', '(', ')', '<', '>', ';', '\r', '\n')
+_SENSITIVE_ENV_TOKENS = ('PASS', 'SECRET', 'TOKEN', 'KEY', 'AUTH', 'CREDENTIAL', 'PRIVATE')
+
+
+def is_sensitive_env_key(key: str) -> bool:
+    upper = (key or '').upper()
+    return any(tok in upper for tok in _SENSITIVE_ENV_TOKENS)
 
 
 def format_docker_timestamp(timestamp):

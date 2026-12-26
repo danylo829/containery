@@ -102,6 +102,10 @@
                     </div>
                 </div>
                 <div class="user-section">
+                    <button type="button" id="cmd-palette-trigger" class="cmd-trigger-btn" title="Quick jump (Ctrl+K)">
+                        <span>Jump…</span>
+                        <kbd>⌘K</kbd>
+                    </button>
                     <button class="user-icon-btn">
                         {% include 'icons/user.svg' %}  
                     </button>
@@ -120,6 +124,39 @@
                 {% block content %}
                 {% endblock %}
             </div>
+        </div>
+    </div>
+    <div id="cmd-palette-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Quick navigation">
+        <div class="modal-content cmd-palette-content">
+            <input type="text" id="cmd-palette-input" class="cmd-palette-input" placeholder="Jump to page…" autocomplete="off">
+            <ul id="cmd-palette-list" class="cmd-palette-list">
+                <li data-url="{{ url_for('main.dashboard.index') }}">Dashboard</li>
+                {% if current_user.has_permission(Permissions.CONTAINER_VIEW_LIST) %}
+                <li data-url="{{ url_for('main.container.get_list') }}">Containers</li>
+                {% endif %}
+                {% if current_user.has_permission(Permissions.IMAGE_VIEW_LIST) %}
+                <li data-url="{{ url_for('main.image.get_list') }}">Images</li>
+                {% endif %}
+                {% if current_user.has_permission(Permissions.VOLUME_VIEW_LIST) %}
+                <li data-url="{{ url_for('main.volume.get_list') }}">Volumes</li>
+                {% endif %}
+                {% if current_user.has_permission(Permissions.NETWORK_VIEW_LIST) %}
+                <li data-url="{{ url_for('main.network.get_list') }}">Networks</li>
+                {% endif %}
+                {% if current_user.has_permission(Permissions.USER_VIEW_LIST) %}
+                <li data-url="{{ url_for('user.get_list') }}">Users</li>
+                {% endif %}
+                {% if current_user.has_permission(Permissions.ROLE_VIEW_LIST) %}
+                <li data-url="{{ url_for('user.get_role_list') }}">Roles</li>
+                {% endif %}
+                {% if current_user.has_permission(Permissions.GLOBAL_SETTINGS_VIEW) %}
+                <li data-url="{{ url_for('settings.get_list') }}">Settings</li>
+                <li data-url="{{ url_for('settings.list_docker_hosts') }}">Docker Hosts</li>
+                {% endif %}
+                <li data-url="{{ url_for('user.profile') }}">Profile</li>
+                <li data-url="{{ url_for('index.about') }}">About</li>
+            </ul>
+            <p id="cmd-palette-empty" class="cmd-palette-empty hidden">No matching pages</p>
         </div>
     </div>
     {% with messages = get_flashed_messages(with_categories=true) %}

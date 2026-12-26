@@ -4,23 +4,12 @@ from app.core.decorators import permission
 from app.core.extensions import docker
 from app.lib.hosts import extract_docker_error, find_on_host
 from app.modules.main.container import container
-from app.modules.main.container.helpers import _format_container_details, is_self_container
+from app.modules.main.container.helpers import (
+    _format_container_details,
+    is_self_container,
+    parse_log_tail,
+)
 from app.modules.user.models import Permissions
-
-
-_MAX_LOG_TAIL = 10000
-
-
-def _parse_tail(raw: str) -> str:
-    if raw == 'all':
-        return 'all'
-    try:
-        value = int(raw)
-    except (TypeError, ValueError):
-        return '100'
-    if value < 0:
-        return '100'
-    return str(min(value, _MAX_LOG_TAIL))
 
 
 @container.route('/<id>', methods=['GET'])
@@ -52,7 +41,7 @@ def info(id):
 @container.route('/<id>/logs', methods=['GET'])
 @permission(Permissions.CONTAINER_INFO)
 def logs(id):
-    tail = _parse_tail(request.args.get('tail', '100'))
+    tail = parse_log_tail(request.args.get('tail', '100'))
     stream = request.args.get('stream', 'all')
     if stream not in ('all', 'stdout', 'stderr'):
         stream = 'all'
@@ -83,6 +72,8 @@ def logs(id):
     ]
     return render_template(
         'container/logs.html',
+        container_id=id,
+        container_name=name,
         tail=tail,
         stream=stream,
         log_text=log_text,

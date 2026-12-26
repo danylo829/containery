@@ -8,41 +8,40 @@
 
 {% block content %}
     {% if network %}
-        <!-- General Info Block -->
         <div class="content-card">
             <div class="title">
                 <h3>{{ network.Name }}</h3>
                 <div class="actions disable-on-load">
                     <div>
+                        {% if current_user.has_permission(Permissions.NETWORK_DELETE) %}
                         <a class="delete-btn" data-id="{{ network.Id }}" title="Delete Network">
                             {% include 'icons/delete.svg' %}
                         </a>
+                        {% endif %}
                     </div>
                 </div>
             </div>
-            
+
+            <p><strong>ID:</strong> <code class="copy-id-pill" data-copy="{{ network.Id }}" title="Click to copy full ID">{{ network.Id[:12] }}</code></p>
             <p><strong>Created At:</strong> {{ network.Created }}</p>
             <p><strong>Scope:</strong> {{ network.Scope }}</p>
             <p><strong>Driver:</strong> {{ network.Driver }}</p>
-            <p><strong>Enable IPv6:</strong> {{ network.EnableIPv6 }}</p>
-            <p><strong>Internal:</strong> {{ network.Internal }}</p>
-            <p><strong>Attachable:</strong> {{ network.Attachable }}</p>
-            <p><strong>Ingress:</strong> {{ network.Ingress }}</p>
+            <p><strong>Enable IPv6:</strong> <span class="bool-pill {{ 'yes' if network.EnableIPv6 else 'no' }}">{{ 'Yes' if network.EnableIPv6 else 'No' }}</span></p>
+            <p><strong>Internal:</strong> <span class="bool-pill {{ 'yes' if network.Internal else 'no' }}">{{ 'Yes' if network.Internal else 'No' }}</span></p>
+            <p><strong>Attachable:</strong> <span class="bool-pill {{ 'yes' if network.Attachable else 'no' }}">{{ 'Yes' if network.Attachable else 'No' }}</span></p>
+            <p><strong>Ingress:</strong> <span class="bool-pill {{ 'yes' if network.Ingress else 'no' }}">{{ 'Yes' if network.Ingress else 'No' }}</span></p>
 
-            <!-- Network Configuration -->
             <h3>Network Configuration</h3>
             {% if network.IPAM %}
                 {% for config in network.IPAM %}
-                    <p><strong>Subnet:</strong> {{ config[0] }}</p>
-                    <p><strong>Gateway:</strong> {{ config[1] }}</p>
+                    <p><strong>Subnet:</strong> {{ config[0] or '-' }}</p>
+                    <p><strong>Gateway:</strong> {{ config[1] or '-' }}</p>
                 {% endfor %}
             {% else %}
                 <p>No network configuration found.</p>
             {% endif %}
-
         </div>
 
-        <!-- Containers Block -->
         <div class="content-card">
             <h3>Containers</h3>
             {% if network.Containers %}
@@ -71,8 +70,6 @@
             {% endif %}
         </div>
 
-
-        <!-- Labels Block -->
         <div class="content-card">
             <h3>Labels</h3>
             {% if network.Labels %}

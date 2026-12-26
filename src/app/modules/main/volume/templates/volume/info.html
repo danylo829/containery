@@ -8,25 +8,25 @@
 
 {% block content %}
     {% if volume %}
-        <!-- General Info Block -->
         <div class="content-card">
             <div class="title">
                 <h3>{{ volume['Name'] }}</h3>
                 <div class="actions disable-on-load">
                     <div>
-                        <a class="delete-btn" data-id="{{ volume['Name'] }}">
+                        {% if current_user.has_permission(Permissions.VOLUME_DELETE) %}
+                        <a class="delete-btn" data-id="{{ volume['Name'] }}" title="Delete Volume">
                             {% include 'icons/delete.svg' %}
                         </a>
+                        {% endif %}
                     </div>
                 </div>
             </div>
             <p><strong>Driver:</strong> {{ volume['Driver'] }}</p>
             <p><strong>Created At:</strong> {{ format_docker_timestamp(volume['CreatedAt']) }}</p>
-            <p><strong>Mountpoint:</strong> {{ volume['Mountpoint'] }}</p>
+            <p><strong>Mountpoint:</strong> <code class="copy-id-pill" data-copy="{{ volume['Mountpoint'] }}" title="Click to copy mountpoint">{{ volume['Mountpoint'] }}</code></p>
             <p><strong>Scope:</strong> {{ volume['Scope'] }}</p>
         </div>
 
-        <!-- Labels Block -->
         <div class="content-card">
             <h3>Labels</h3>
             {% if volume['Labels'] and volume['Labels']|length > 0 %}

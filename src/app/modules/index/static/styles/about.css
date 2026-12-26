@@ -1,25 +1,112 @@
+.about-card {
+    padding: 2rem;
+    max-width: 920px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
 .about-logo {
     display: flex;
     justify-content: center;
 }
 
 .about-description {
-    font-size: 1.15rem;
+    max-width: 640px;
+    margin: 0 auto;
     text-align: center;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    opacity: 0.9;
 }
 
-.about-meta {
-    text-align: center;
-    color: #888;
+.about-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+.about-panel {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-nested);
+    padding: 1.15rem 1.25rem;
+    background: color-mix(in srgb, var(--text-color) 3%, transparent);
+}
+
+.about-panel h3 {
+    margin: 0 0 0.85rem;
     font-size: 0.95rem;
+    font-weight: 600;
 }
 
-@media (max-width: 600px) {
-    .about-description {
-        text-align: justify;
+.about-list {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.about-list > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.92rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
+}
+
+.about-list > div:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.about-list dt {
+    opacity: 0.72;
+}
+
+.about-list dd {
+    margin: 0;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.about-list kbd {
+    font-family: inherit;
+    font-size: 0.78rem;
+    padding: 0.12rem 0.45rem;
+    border-radius: 5px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-color);
+}
+
+.about-links {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.92rem;
+}
+
+.about-links a {
+    color: var(--accent-color);
+    text-decoration: none;
+}
+
+.about-links a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+    .about-grid {
+        grid-template-columns: 1fr;
     }
 
-    .about-logo img, .about-logo picture {
-        height: 100px;
+    .about-logo img,
+    .about-logo picture {
+        height: 76px;
     }
 }

@@ -133,6 +133,7 @@ class ApplicationFactory:
                 Permissions=Permissions, 
                 common=common,
                 glass_background_css=common.glass_background_css,
+                is_sensitive_env_key=common.is_sensitive_env_key,
             )
         
     def configure_error_pages(self, app):

@@ -8,42 +8,35 @@
 
 {% block content %}
     {% if image %}
-        <!-- General Info Block -->
         <div class="content-card">
             <div class="title">
-                <h3>{{ image.repo_tags[0] }}</h3>
+                <h3>{{ image.repo_tags[0] if image.repo_tags else 'Unnamed Image' }}</h3>
                 <div class="actions disable-on-load">
                     <div>
+                        {% if current_user.has_permission(Permissions.IMAGE_DELETE) %}
                         <a class="delete-btn" data-id="{{ image.general_info.id }}" title="Delete Image">
                             {% include 'icons/delete.svg' %}
                         </a>
+                        {% endif %}
                     </div>
                 </div>
             </div>
-            
+
+            {% set short_id = image.general_info.id.replace('sha256:', '')[:12] %}
+            <p><strong>ID:</strong> <code class="copy-id-pill" data-copy="{{ image.general_info.id }}" title="Click to copy full ID">{{ short_id }}</code></p>
             <p><strong>Architecture:</strong> {{ image.general_info.architecture }}</p>
             {% if image.general_info.docker_version != "unknown" %}
                 <p><strong>Docker Version:</strong> {{ image.general_info.docker_version }}</p>
-            {% endif %}            
+            {% endif %}
             <p><strong>OS:</strong> {{ image.general_info.os }}</p>
             <p><strong>Created At:</strong> {{ image.general_info.created_at }}</p>
             <p><strong>Size:</strong> {{ image.general_info.size }} MB</p>
-            <p><strong>Command:</strong> {{ image.cmd }}</p>
-            <p><strong>Entrypoint:</strong> {{ image.entrypoint }}</p>
-            {% if image.general_info.author %}
-                <p><strong>Author:</strong> {{ image.general_info.author }}</p>
-            {% else %}
-                <p><strong>Author:</strong> -</p>
-            {% endif %}
-            
-            {% if image.general_info.comment %}
-                <p><strong>Comment:</strong> {{ image.general_info.comment }}</p>
-            {% else %}
-                <p><strong>Comment:</strong> -</p>
-            {% endif %}
+            <p><strong>Command:</strong> {% if image.cmd %}<code class="code-inline">{{ image.cmd | join(' ') }}</code>{% else %}-{% endif %}</p>
+            <p><strong>Entrypoint:</strong> {% if image.entrypoint %}<code class="code-inline">{{ image.entrypoint | join(' ') }}</code>{% else %}-{% endif %}</p>
+            <p><strong>Author:</strong> {{ image.general_info.author or '-' }}</p>
+            <p><strong>Comment:</strong> {{ image.general_info.comment or '-' }}</p>
         </div>
 
-        <!-- ENV & Labels Block -->
         <div class="content-card">
             <h3>Environment Variables</h3>
             {% if image.env_vars %}
@@ -52,9 +45,21 @@
                         <tbody>
                             {% for env in image.env_vars %}
                             {% set parts = env.split('=', 1) %}
+                            {% set env_key = parts[0] %}
+                            {% set env_val = parts[1] if parts|length > 1 else '' %}
+                            {% set is_secret = is_sensitive_env_key(env_key) %}
                             <tr>
-                                <td><strong>{{ parts[0] }}</strong></td>
-                                <td>{{ parts[1] if parts|length > 1 else '' }}</td>
+                                <td><strong>{{ env_key }}</strong></td>
+                                <td>
+                                    {% if is_secret and env_val %}
+                                        <div class="env-secret-cell">
+                                            <span class="secret-value" data-secret="{{ env_val }}">••••••••</span>
+                                            <button type="button" class="secret-toggle-btn">Show</button>
+                                        </div>
+                                    {% else %}
+                                        {{ env_val }}
+                                    {% endif %}
+                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -65,7 +70,6 @@
             {% endif %}
         </div>
 
-        <!-- Labels Block -->
         <div class="content-card">
             <h3>Labels</h3>
             {% if image.labels %}
