@@ -1,76 +1,68 @@
-from flask import render_template, flash, redirect, url_for, request, jsonify
+from flask import flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from app.core.db import db
-from app.modules.user.forms import *
-from app.modules.user.models import PersonalSettings, User, Role, Permissions
-
-from app.modules.settings.models import GlobalSettings
 from app.core.decorators import permission
-from app.lib.common import paginate_and_sort_list
-
+from app.lib.common import is_safe_http_url, paginate_and_sort_list
+from app.modules.settings.models import GlobalSettings
 from app.modules.user import user
+from app.modules.user.forms import (
+    AddUserForm,
+    AddUserRoleForm,
+    ChangeUserPasswordForm,
+    EditProfileForm,
+    PersonalSettingsForm,
+)
+from app.modules.user.models import Permissions, PersonalSettings, Role, User
+
 
 @user.route('/profile', methods=['GET', 'POST'])
 def profile():
-    """
-    Render and handle the current user's profile page.
-    """
     password_min_length = int(GlobalSettings.get_setting('password_min_length'))
-
     profile_form = EditProfileForm()
     settings_form = PersonalSettingsForm()
 
     if profile_form.submit.data and profile_form.validate_on_submit():
-        # Check if the user is trying to change their password
         new_password = profile_form.new_password.data
         if new_password:
-            current_password = profile_form.current_password.data
-            confirm_new_password = profile_form.confirm_new_password.data
-            
-            # Validate current password
-            if not current_user.check_password(current_password):
+            if not current_user.check_password(profile_form.current_password.data):
                 flash('Current password is incorrect.', 'error')
                 return redirect(url_for('user.profile'))
-                
-            # Validate confirmation matching
-            if new_password != confirm_new_password:
+            if new_password != profile_form.confirm_new_password.data:
                 flash('New passwords do not match.', 'error')
                 return redirect(url_for('user.profile'))
-                
-            # Validate min length
             if len(new_password) < password_min_length:
                 flash(f'Password must be at least {password_min_length} characters long.', 'error')
                 return redirect(url_for('user.profile'))
-                
-            # Update password
-            current_user.update_password(new_password)
+            current_user.update_password(new_password, commit=False)
             flash('Password updated successfully!', 'success')
 
-        # Update profile details
         current_user.name = profile_form.name.data
         current_user.email = profile_form.email.data
         db.session.commit()
-        
+
         flash('Profile updated successfully!', 'success')
         return redirect(url_for('user.profile'))
 
     if settings_form.submit.data and settings_form.validate_on_submit():
+        custom_url = (settings_form.glass_background_url.data or '').strip()
+        if custom_url and not is_safe_http_url(custom_url):
+            flash('Custom background URL must be a valid http:// or https:// URL.', 'error')
+            return redirect(url_for('user.profile'))
+
         PersonalSettings.set_setting(current_user.id, 'theme', settings_form.theme.data)
         PersonalSettings.set_setting(current_user.id, 'glassmorphism', 'true' if settings_form.glassmorphism.data else 'false')
         if 'glass_background' in request.form:
             PersonalSettings.set_setting(current_user.id, 'glass_background', settings_form.glass_background.data)
         if 'glass_background_url' in request.form:
-            PersonalSettings.set_setting(current_user.id, 'glass_background_url', settings_form.glass_background_url.data or '')
-        
+            PersonalSettings.set_setting(current_user.id, 'glass_background_url', custom_url)
+
         flash('Settings updated successfully!', 'success')
         return redirect(url_for('user.profile'))
-    
-    # Set form data based on current settings
+
     if request.method == 'GET':
         profile_form.name.data = current_user.name
         profile_form.email.data = current_user.email
-
         settings_form.theme.data = PersonalSettings.get_setting(current_user.id, 'theme')
         settings_form.glassmorphism.data = PersonalSettings.get_setting(current_user.id, 'glassmorphism') == 'true'
         settings_form.glass_background.data = PersonalSettings.get_setting(current_user.id, 'glass_background') or 'image:mountains'
@@ -81,166 +73,180 @@ def profile():
         {"name": "Users", "url": url_for('user.get_list')},
         {"name": current_user.username, "url": None},
     ]
-    page_title = 'Profile'
-    
-    return render_template('user/profile.html', 
-                           breadcrumbs=breadcrumbs, 
-                           page_title=page_title, 
-                           profile_form=profile_form,
-                           settings_form=settings_form)
+    return render_template(
+        'user/profile.html',
+        breadcrumbs=breadcrumbs,
+        page_title='Profile',
+        profile_form=profile_form,
+        settings_form=settings_form,
+    )
+
 
 @user.route('/list', methods=['GET'])
 @permission(Permissions.USER_VIEW_LIST)
 def get_list():
-    """
-    Render the user list page.
-    """
     users = User.query.all()
     users, pagination = paginate_and_sort_list(
         users, request,
         search_fields=['username'],
         default_sort='username',
-        reverse=False
+        reverse=False,
     )
-
     breadcrumbs = [
         {"name": "Dashboard", "url": url_for('main.dashboard.index')},
         {"name": "Users", "url": None},
     ]
-    page_title = 'Users info'
-    
-    return render_template('user/table.html', 
-                           breadcrumbs=breadcrumbs, 
-                           page_title=page_title, 
-                           users=users,
-                           pagination=pagination)
+    return render_template(
+        'user/table.html',
+        breadcrumbs=breadcrumbs,
+        page_title='Users info',
+        users=users,
+        pagination=pagination,
+    )
+
 
 @user.route('', methods=['GET', 'POST'])
 @permission(Permissions.USER_VIEW_PROFILE)
 def view_profile():
-    """
-    Render and handle viewing another user's profile page.
-    """
     user_id = request.args.get('id', type=int)
-    user = User.query.get(user_id)
-    
-    if not user_id or not user:
-        message = 'No such user.'
-        code = 404
-        return render_template('error.html', message=message, code=code), code
+    target_user = db.session.get(User, user_id) if user_id else None
+    if not target_user:
+        return render_template('error.html', message='No such user.', code=404), 404
 
     password_min_length = int(GlobalSettings.get_setting('password_min_length'))
-
     password_form = ChangeUserPasswordForm(password_min_length=password_min_length)
     role_form = AddUserRoleForm()
 
     all_roles = Role.get_roles()
-    user_roles = user.get_roles()
-    available_roles = [role for role in all_roles if role not in user_roles]
+    user_roles = target_user.get_roles()
+    available_roles = [
+        r for r in all_roles
+        if r not in user_roles and (current_user.is_admin() or not r.is_admin_role())
+    ]
     role_form.set_role_choices(available_roles)
 
-    if request.method == 'POST' and not current_user.has_permission(Permissions.USER_EDIT):
-        flash('You cannot edit users', 'error')
-        return redirect(url_for('user.view_profile', id=user_id))
+    if request.method == 'POST':
+        if not current_user.has_permission(Permissions.USER_EDIT):
+            flash('You cannot edit users.', 'error')
+            return redirect(url_for('user.view_profile', id=user_id))
+        if target_user.is_admin() and not current_user.is_admin():
+            flash('Only administrators can modify admin accounts.', 'error')
+            return redirect(url_for('user.view_profile', id=user_id))
 
     if password_form.submit.data and password_form.validate_on_submit():
-        if len(str(password_form.new_password.data)) < password_min_length:
-            flash(f'Password length must be at least {password_min_length} characters long.', 'error')
-            return redirect(url_for('user.view_profile', id=user_id))
-            
-        user.update_password(password_form.new_password.data)
+        target_user.update_password(password_form.new_password.data)
         flash('Password changed successfully!', 'success')
         return redirect(url_for('user.view_profile', id=user_id))
 
     if role_form.submit.data and role_form.validate_on_submit():
-        role = Role.get_role(int(role_form.role.data))
         try:
-            user.assign_role(role)
-            flash(f"Role '{role.name}' assigned successfully.", 'success')
-        except (ValueError, LookupError) as e:
-            flash(str(e), 'error')
-
+            role = Role.get_role(int(role_form.role.data))
+            if role.is_admin_role() and not current_user.is_admin():
+                flash('Only administrators can assign the admin role.', 'error')
+            else:
+                target_user.assign_role(role)
+                flash(f"Role '{role.name}' assigned successfully.", 'success')
+        except (ValueError, LookupError):
+            flash('Unable to assign the selected role.', 'error')
         return redirect(url_for('user.view_profile', id=user_id))
 
     breadcrumbs = [
         {"name": "Dashboard", "url": url_for('main.dashboard.index')},
         {"name": "Users", "url": url_for('user.get_list')},
-        {"name": user.username, "url": None},
+        {"name": target_user.username, "url": None},
     ]
-    
-    page_title = "View Profile"
-    
-    return render_template('user/view_profile.html', 
-                           breadcrumbs=breadcrumbs, 
-                           page_title=page_title,
-                           password_form=password_form,
-                           role_form=role_form,
-                           user=user)
+    return render_template(
+        'user/view_profile.html',
+        breadcrumbs=breadcrumbs,
+        page_title='View Profile',
+        password_form=password_form,
+        role_form=role_form,
+        user=target_user,
+    )
+
 
 @user.route('/add', methods=['GET', 'POST'])
 @permission(Permissions.USER_ADD)
 def add():
     password_min_length = int(GlobalSettings.get_setting('password_min_length'))
-
     add_user_form = AddUserForm(password_min_length=password_min_length)
-    add_user_form.set_role_choices(Role.get_roles())
+
+    selectable_roles = [r for r in Role.get_roles() if current_user.is_admin() or not r.is_admin_role()]
+    add_user_form.set_role_choices(selectable_roles)
 
     if add_user_form.submit.data and add_user_form.validate_on_submit():
-        if len(str(add_user_form.password.data)) < password_min_length:
-            flash(f'Minimal password length is {password_min_length} characters', 'error')
+        try:
+            role = Role.get_role(int(add_user_form.role.data))
+        except (ValueError, LookupError):
+            flash('Invalid role selected.', 'error')
             return redirect(url_for('user.add'))
 
-        user = User.create_user(
-            username=add_user_form.username.data,
-            password=add_user_form.password.data,
-            name=str(add_user_form.name.data).strip() if add_user_form.name.data else None,
-            email=str(add_user_form.email.data).strip() if add_user_form.email.data else None
-        )
-
-        if not isinstance(user, User):
-            flash(user, 'error')
+        if role.is_admin_role() and not current_user.is_admin():
+            flash('Only administrators can assign the admin role.', 'error')
             return redirect(url_for('user.add'))
 
-        result = user.assign_role(Role.get_role(int(add_user_form.role.data)))
-        if result:
-            flash(result)
+        username = str(add_user_form.username.data).strip()
+        if not username:
+            flash('Username is required.', 'error')
+            return redirect(url_for('user.add'))
+
+        try:
+            new_user = User.create_user(
+                username=username,
+                password=add_user_form.password.data,
+                name=str(add_user_form.name.data).strip() if add_user_form.name.data else None,
+                email=str(add_user_form.email.data).strip() if add_user_form.email.data else None,
+                commit=False,
+            )
+            if not isinstance(new_user, User):
+                flash(new_user, 'error')
+                return redirect(url_for('user.add'))
+            new_user.assign_role(role, commit=False)
+            db.session.commit()
+        except RuntimeError:
+            db.session.rollback()
+            flash('Failed to create user.', 'error')
+            return redirect(url_for('user.add'))
 
         flash('User added successfully!', 'success')
         return redirect(url_for('user.get_list'))
-    
+
     breadcrumbs = [
         {"name": "Dashboard", "url": url_for('main.dashboard.index')},
         {"name": "Users", "url": url_for('user.get_list')},
         {"name": "Add", "url": None},
     ]
-    
-    page_title = "Add user"
-    
-    return render_template('user/add.html', 
-                           breadcrumbs=breadcrumbs, 
-                           page_title=page_title,
-                           add_user_form=add_user_form)
+    return render_template(
+        'user/add.html',
+        breadcrumbs=breadcrumbs,
+        page_title='Add user',
+        add_user_form=add_user_form,
+    )
+
 
 @user.route('/delete', methods=['DELETE'])
 @permission(Permissions.USER_DELETE)
 def delete():
-    """
-    Delete a user.
-    """
     user_id = request.args.get('id', type=int)
+    if not user_id:
+        return jsonify({'message': 'Invalid user ID provided.'}), 400
+    if user_id == current_user.id:
+        return jsonify({'message': 'You cannot delete your own account.'}), 400
+
+    target_user = db.session.get(User, user_id)
+    if not target_user:
+        return jsonify({'message': f"User with ID '{user_id}' not found."}), 404
+    if target_user.is_admin() and not current_user.is_admin():
+        return jsonify({'message': 'Only administrators can delete admin accounts.'}), 403
 
     try:
-        User.delete_user(int(user_id))
+        User.delete_user(user_id)
         return jsonify({'message': 'User deleted successfully.'}), 200
-
     except PermissionError as pe:
         return jsonify({'message': str(pe)}), 403
-
     except ValueError as ve:
         return jsonify({'message': str(ve)}), 400
-
     except LookupError as le:
         return jsonify({'message': str(le)}), 404
-
-    except RuntimeError as re:
+    except RuntimeError:
         return jsonify({'message': 'Failed to delete user.'}), 500

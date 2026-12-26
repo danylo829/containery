@@ -1,4 +1,5 @@
 #!/bin/sh
+set -e
 
 MIGRATIONS_DIR="/containery_data/migrations"
 
@@ -7,15 +8,18 @@ if [ ! -d "$MIGRATIONS_DIR" ]; then
   flask db init -d "$MIGRATIONS_DIR"
 fi
 
-echo "Waiting for the database to be ready..."
-while ! flask db upgrade -d "$MIGRATIONS_DIR"; do
-  echo "Migration is not ready, waiting for the database..."
+echo "Applying database migrations..."
+attempt=1
+max_attempts=10
+until flask db upgrade -d "$MIGRATIONS_DIR"; do
+  if [ "$attempt" -ge "$max_attempts" ]; then
+    echo "Database migration failed after ${max_attempts} attempts."
+    exit 1
+  fi
+  echo "Migration attempt ${attempt}/${max_attempts} failed, retrying in 2s..."
+  attempt=$((attempt + 1))
   sleep 2
 done
 
-echo "Applying database migrations..."
-flask db migrate -d "$MIGRATIONS_DIR" || echo "No migration needed."
-flask db upgrade -d "$MIGRATIONS_DIR"
-
 echo "Starting Gunicorn..."
-gunicorn
+exec gunicorn

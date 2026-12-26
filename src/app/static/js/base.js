@@ -1,30 +1,38 @@
-const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
 
-function handleResponse(response, returnUrl) {
+async function parseResponseBody(response) {
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+        return null;
+    }
+    try {
+        return await response.json();
+    } catch {
+        return null;
+    }
+}
+
+async function handleResponse(response, returnUrl) {
+    const data = await parseResponseBody(response);
     if (response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (contentType && contentType.includes('application/json')) {
-            response.json().then(data => {
-                if (data && data.message) {
-                    localStorage.setItem('flash_message', data.message);
-                }
-            });
-        } else {
-            localStorage.setItem('flash_message',  'Success!');
-        }
+        const message = (data && data.message) ? data.message : 'Success!';
+        localStorage.setItem('flash_message', message);
         localStorage.setItem('flash_type', 'success');
         if (returnUrl) {
             window.location.href = returnUrl;
             return;
         }
     } else if (response.status === 403) {
-        localStorage.setItem('flash_message', 'You do not have permission to perform this action.');
+        const message = (data && (data.message || data.error)) || 'You do not have permission to perform this action.';
+        localStorage.setItem('flash_message', message);
         localStorage.setItem('flash_type', 'error');
     } else {
-        localStorage.setItem('flash_message', 'Failed to perform action.');
+        const message = (data && (data.message || data.error)) || 'Failed to perform action.';
+        localStorage.setItem('flash_message', message);
         localStorage.setItem('flash_type', 'error');
     }
-    
+
     window.location.reload();
 }
 
@@ -34,9 +42,38 @@ function handleError(error) {
     window.location.reload();
 }
 
-document.querySelector('#user-icon').addEventListener('click', function() {
-    document.querySelector('.user-panel').classList.toggle('open');
-});
+function bindDeleteAction(resource) {
+    document.querySelectorAll('.delete-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const id = this.getAttribute('data-id');
+            openModal(
+                `/${resource}/api/${encodeURIComponent(id)}/delete`,
+                'DELETE',
+                `Are you sure you want to delete this ${resource}?`,
+                `/${resource}/list`
+            );
+        });
+    });
+}
+
+function bindPruneAction(resource, message) {
+    document.querySelectorAll('.prune-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const url = new URL(window.location);
+            openModal(`/${resource}/api/prune${url.search}`, 'POST', message, `/${resource}/list`);
+        });
+    });
+}
+
+const userIcon = document.querySelector('#user-icon');
+if (userIcon) {
+    userIcon.addEventListener('click', function() {
+        const userPanel = document.querySelector('.user-panel');
+        if (userPanel) {
+            userPanel.classList.toggle('open');
+        }
+    });
+}
 
 const refresh_btn = document.getElementById('refresh-page-btn');
 if (refresh_btn != null) {
@@ -46,16 +83,14 @@ if (refresh_btn != null) {
 }
 
 function disableAllActions() {
-    const disable_on_load = document.querySelectorAll('.disable-on-load');
-    disable_on_load.forEach(element => {
+    document.querySelectorAll('.disable-on-load').forEach(element => {
         element.classList.add('disabled');
         element.setAttribute('disabled', 'disabled');
     });
 }
 
 function enableAllActions() {
-    const disable_on_load = document.querySelectorAll('.disable-on-load');
-    disable_on_load.forEach(element => {
+    document.querySelectorAll('.disable-on-load').forEach(element => {
         element.classList.remove('disabled');
         element.removeAttribute('disabled');
     });
@@ -78,17 +113,16 @@ const attachFilter = (selector, paramName, placeholder, search) => {
             afterChange: async (newVal) => {
                 const values = newVal.map(v => v.value).join(',');
                 const url = new URL(window.location);
-                
+
                 localStorage.setItem(paramName + '_filter', values);
-                
+
                 if (values) {
                     url.searchParams.set(paramName, values);
                 } else {
                     url.searchParams.delete(paramName);
                 }
-                
-                // Wait to finish select animation
-                await sleep(200); 
+
+                await sleep(200);
                 window.location = url.toString();
             }
         }

@@ -51,9 +51,10 @@
                     <table>
                         <tbody>
                             {% for env in image.env_vars %}
+                            {% set parts = env.split('=', 1) %}
                             <tr>
-                                <td><strong>{{ env.split('=', 1)[0] }}</strong></td>
-                                <td>{{ env.split('=', 1)[1] }}</td>
+                                <td><strong>{{ parts[0] }}</strong></td>
+                                <td>{{ parts[1] if parts|length > 1 else '' }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>

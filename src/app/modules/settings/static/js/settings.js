@@ -1,5 +1,13 @@
 // Docker Hosts Management
-document.querySelectorAll('.status').forEach(statusElem => {
+const statusElems = document.querySelectorAll('.status');
+let pendingStatusChecks = statusElems.length;
+
+if (pendingStatusChecks > 0) {
+    showSpinner();
+    disableAllActions();
+}
+
+statusElems.forEach(statusElem => {
     const id = statusElem.getAttribute('data-id');
     const versionSpan = document.getElementById(`version-${id}`);
     const checkStartedAt = Date.now();
@@ -8,10 +16,7 @@ document.querySelectorAll('.status').forEach(statusElem => {
     statusElem.classList.remove('unknown', 'online', 'offline');
     statusElem.classList.add('loading');
 
-    showSpinner();
-    disableAllActions();
-
-    fetch(`/settings/docker-hosts/check/${id}`)
+    fetch(`/settings/docker-hosts/check/${encodeURIComponent(id)}`)
     .then(async response => {
         const elapsed = Date.now() - checkStartedAt;
         if (elapsed < 500) {
@@ -19,13 +24,12 @@ document.querySelectorAll('.status').forEach(statusElem => {
         }
 
         if (response.status === 200) {
-            const data = await response.json();
-            
+            const data = await parseResponseBody(response);
             statusElem.classList.remove('loading', 'unknown', 'offline');
             statusElem.textContent = 'Online';
             statusElem.classList.add('online');
-            
-            if (versionSpan) {
+
+            if (versionSpan && data && data.version) {
                 versionSpan.textContent = `v${data.version}`;
                 versionSpan.classList.remove('hide');
             }
@@ -43,13 +47,16 @@ document.querySelectorAll('.status').forEach(statusElem => {
         if (elapsed < 500) {
             await sleep(500 - elapsed);
         }
-
         statusElem.textContent = 'Unknown';
         statusElem.classList.remove('loading', 'online', 'offline');
         statusElem.classList.add('unknown');
-    }).finally(() => {
-        hideSpinner();
-        enableAllActions();
+    })
+    .finally(() => {
+        pendingStatusChecks -= 1;
+        if (pendingStatusChecks <= 0) {
+            hideSpinner();
+            enableAllActions();
+        }
     });
 });
 
@@ -57,31 +64,28 @@ document.querySelectorAll('.url-input').forEach(input => {
     input.addEventListener('change', function() {
         const id = this.getAttribute('data-id');
         const url = this.value;
-
         if (!url) return;
 
         showSpinner();
         disableAllActions();
 
-        fetch(`/settings/docker-hosts/edit/${id}`, {
+        fetch(`/settings/docker-hosts/edit/${encodeURIComponent(id)}`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRFToken': csrfToken
             },
-            body: JSON.stringify({
-                url: url
-            })
+            body: JSON.stringify({ url })
         })
         .then(response => handleResponse(response))
-        .catch(error => handleError(error))
+        .catch(error => handleError(error));
     });
 });
 
 document.querySelectorAll('.delete-btn').forEach(button => {
     button.addEventListener('click', function() {
         const id = this.getAttribute('data-id');
-        openModal(`/settings/docker-hosts/delete/${id}`, 'POST', 'Are you sure you want to delete this docker host?', '/settings/docker-hosts');
+        openModal(`/settings/docker-hosts/delete/${encodeURIComponent(id)}`, 'POST', 'Are you sure you want to delete this docker host?', '/settings/docker-hosts');
     });
 });
 
@@ -92,22 +96,18 @@ document.querySelectorAll('.enable-checkbox').forEach(checkbox => {
 
         showSpinner();
         disableAllActions();
+        await sleep(500);
 
-        // Wait to finish checkbox animation
-        await sleep(500); 
-
-        fetch(`/settings/docker-hosts/edit/${id}`, {
+        fetch(`/settings/docker-hosts/edit/${encodeURIComponent(id)}`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRFToken': csrfToken
             },
-            body: JSON.stringify({
-                enabled: isEnabled
-            })
+            body: JSON.stringify({ enabled: isEnabled })
         })
         .then(response => handleResponse(response))
-        .catch(error => handleError(error))
+        .catch(error => handleError(error));
     });
 });
 
@@ -122,12 +122,10 @@ function resetSetting(fieldName) {
             'Content-Type': 'application/json',
             'X-CSRFToken': csrfToken
         },
-        body: JSON.stringify({
-            field_name: fieldName
-        })
+        body: JSON.stringify({ field_name: fieldName })
     })
     .then(response => handleResponse(response))
-    .catch(error => handleError(error))
+    .catch(error => handleError(error));
 }
 
 // Test Connection
@@ -136,7 +134,7 @@ if (testConnectionBtn) {
     testConnectionBtn.addEventListener('click', async function(e) {
         e.preventDefault();
         const urlInput = document.getElementById('docker-host-url');
-        const url = urlInput.value;
+        const url = urlInput ? urlInput.value : '';
 
         if (!url) {
             showFlashMessage('Please enter a URL first.', 'error');
@@ -145,8 +143,6 @@ if (testConnectionBtn) {
 
         showSpinner();
         disableAllActions();
-
-        // Wait a bit for UI update
         await sleep(500);
 
         fetch('/settings/docker-hosts/test-connection', {
@@ -155,20 +151,17 @@ if (testConnectionBtn) {
                 'Content-Type': 'application/json',
                 'X-CSRFToken': csrfToken
             },
-            body: JSON.stringify({
-                url: url
-            })
+            body: JSON.stringify({ url })
         })
-        .then(response => {
-             if (response.ok) {
-                return response.json().then(data => {
-                    showFlashMessage(`Success: ${data.message} (v${data.version})`, 'success');
-                });
-             } else {
-                 return response.json().then(data => {
-                     showFlashMessage(`Error: ${data.message}`, 'error');
-                 });
-             }
+        .then(async response => {
+            const data = await parseResponseBody(response);
+            if (response.ok) {
+                const msg = data ? `${data.message} (v${data.version})` : 'Connection successful.';
+                showFlashMessage(`Success: ${msg}`, 'success');
+            } else {
+                const msg = (data && (data.message || data.error)) || 'Connection failed.';
+                showFlashMessage(`Error: ${msg}`, 'error');
+            }
         })
         .catch(error => {
             showFlashMessage('An error occurred.', 'error');
@@ -190,13 +183,12 @@ document.querySelectorAll('.setting-input').forEach(input => {
             showFlashMessage('Invalid input value', 'error');
             return;
         }
-        
+
         if (this.type === 'checkbox') {
             value = this.checked;
         }
 
-        this.classList.remove('error');
-        this.classList.remove('success');
+        this.classList.remove('error', 'success');
 
         fetch('/settings/update', {
             method: 'POST',
@@ -204,19 +196,18 @@ document.querySelectorAll('.setting-input').forEach(input => {
                 'Content-Type': 'application/json',
                 'X-CSRFToken': csrfToken
             },
-            body: JSON.stringify({
-                [fieldName]: value
-            })
+            body: JSON.stringify({ [fieldName]: value })
         })
         .then(async response => {
-            const data = await response.json();
+            const data = await parseResponseBody(response);
             if (response.ok) {
                 this.classList.add('success');
                 setTimeout(() => {
                     this.classList.remove('success');
                 }, 2000);
             } else {
-                showFlashMessage(data.error || 'Failed to save', 'error');
+                const msg = (data && (data.error || data.message)) || 'Failed to save';
+                showFlashMessage(msg, 'error');
                 this.classList.add('error');
             }
         })

@@ -9,7 +9,7 @@ function submitSettingsForm() {
 
 let isInitialized = false;
 
-const slim = new SlimSelect({
+new SlimSelect({
     select: '#theme-select',
     settings: {
         showSearch: false,
@@ -30,8 +30,10 @@ const slimBg = new SlimSelect({
     },
     events: {
         afterChange: function (newVal) {
-            var row = document.getElementById('glass-custom-url-row');
-            if (row) row.style.display = newVal[0].value === 'custom' ? '' : 'none';
+            const customRow = document.getElementById('glass-custom-url-row');
+            if (customRow && newVal[0]) {
+                customRow.style.display = newVal[0].value === 'custom' ? '' : 'none';
+            }
             if (isInitialized) {
                 submitSettingsForm();
             }
@@ -68,12 +70,6 @@ toggle?.addEventListener('change', () => {
     }
 });
 
-sel?.addEventListener('change', () => {
-    if (isInitialized) {
-        submitSettingsForm();
-    }
-});
-
 if (bgUrlInput) {
     bgUrlInput.addEventListener('keypress', (event) => {
         if (event.key === 'Enter') {
@@ -101,8 +97,8 @@ const cancelEditProfileBtn = document.getElementById('cancel-edit-profile');
 
 function openEditProfileModal() {
     if (editProfileModal) {
+        editProfileModal.classList.remove('hidden', 'closing');
         editProfileModal.style.display = 'flex';
-        editProfileModal.classList.remove('closing');
     }
 }
 
@@ -111,6 +107,7 @@ function closeEditProfileModal() {
         editProfileModal.classList.add('closing');
         editProfileModal.addEventListener('animationend', () => {
             editProfileModal.style.display = 'none';
+            editProfileModal.classList.add('hidden');
             editProfileModal.classList.remove('closing');
         }, { once: true });
     }
@@ -119,21 +116,20 @@ function closeEditProfileModal() {
 if (openEditProfileBtn) {
     openEditProfileBtn.addEventListener('click', openEditProfileModal);
 }
-
 if (closeEditProfileModalBtn) {
     closeEditProfileModalBtn.addEventListener('click', closeEditProfileModal);
 }
-
 if (cancelEditProfileBtn) {
     cancelEditProfileBtn.addEventListener('click', closeEditProfileModal);
 }
-
-window.addEventListener('click', (event) => {
-    if (event.target === editProfileModal) {
-        closeEditProfileModal();
+if (editProfileModal) {
+    editProfileModal.addEventListener('click', (event) => {
+        if (event.target === editProfileModal) {
+            closeEditProfileModal();
+        }
+    });
+    if (editProfileModal.classList.contains('has-errors')) {
+        editProfileModal.classList.remove('hidden');
+        editProfileModal.style.display = 'flex';
     }
-});
-
-if (editProfileModal && editProfileModal.classList.contains('has-errors')) {
-    editProfileModal.style.display = 'flex';
 }

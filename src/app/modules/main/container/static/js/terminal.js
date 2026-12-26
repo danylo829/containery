@@ -26,44 +26,37 @@ const slim = new SlimSelect({
     }
 });
 
-const charWidth = 9 + 0.2; //a small offset so vertical scroll slider does not overlap text
+const charWidth = 9 + 0.2;
 const charHeight = 17;
 
 let socket;
 let execId;
 
 if (modal) {
+    modal.classList.remove('hidden');
     modal.style.display = 'flex';
 }
 
 function getContainerSize() {
     const { width, height } = container.getBoundingClientRect();
-
-    const cols = Math.floor(width / charWidth);
-
-    const rows = Math.floor(height / charHeight);
-
-    return { cols, rows };
+    return {
+        cols: Math.max(1, Math.floor(width / charWidth)),
+        rows: Math.max(1, Math.floor(height / charHeight)),
+    };
 }
 
 let resizeTimeout = null;
 let observerInitialized = false;
 function handleResize() {
-    if (!execId) return;
-
-    xterm.write('\x1b[2J\x1b[H');
+    if (!execId || !socket) return;
     fitAddon.fit();
-
-    const cols = xterm.cols;
-    const rows = xterm.rows;
-
-    socket.emit('resize_session', { exec_id: execId, cols, rows });
+    socket.emit('resize_session', { cols: xterm.cols, rows: xterm.rows });
 }
 
 const resizeTerminalObserver = new ResizeObserver(() => {
     if (!observerInitialized) {
         observerInitialized = true;
-        return; // skip initial fire on .observe()
+        return;
     }
     if (resizeTimeout) clearTimeout(resizeTimeout);
     resizeTimeout = setTimeout(handleResize, 100);
@@ -71,9 +64,15 @@ const resizeTerminalObserver = new ResizeObserver(() => {
 
 commandInput.addEventListener('input', function () {
     if (commandInput.value.length > 0) {
-        commandSelect.disabled = true;
+        slim.disable();
     } else {
-        commandSelect.disabled = false;
+        slim.enable();
+    }
+});
+
+window.addEventListener('beforeunload', () => {
+    if (socket) {
+        socket.disconnect();
     }
 });
 
@@ -82,25 +81,25 @@ form.addEventListener('submit', (event) => {
 
     const user = document.getElementById('user-field').value;
     const containerId = submitBtn.getAttribute('data-container-id');
-
     const command = commandInput.value.length > 0 ? commandInput.value : commandSelect.value;
     const interactive = document.getElementById('interactive-flag').checked;
     const tty = document.getElementById('tty-flag').checked;
 
     if (modal) {
         modal.style.display = 'none';
+        modal.classList.add('hidden');
     }
 
     form.style.display = 'none';
+    terminalWrapper.classList.remove('hidden');
     terminalWrapper.style.display = 'block';
 
     xterm.loadAddon(fitAddon);
-    fitAddon.fit();
     xterm.open(container);
+    fitAddon.fit();
     resizeTerminalObserver.observe(container);
 
     socket = io();
-
     const { cols, rows } = getContainerSize();
 
     socket.emit('start_session', {
@@ -115,18 +114,19 @@ form.addEventListener('submit', (event) => {
     xterm.resize(cols, rows);
 
     xterm.onData(e => {
-        socket.emit('input', {
-            command: e
-        });
+        socket.emit('input', { command: e });
     });
 
     socket.on('output', function(data) {
-        const output = data.data;
-        xterm.write(output);
+        xterm.write(data.data);
     });
 
     socket.on('exec_id', function(data) {
         execId = data.execId;
+    });
+
+    socket.on('connect_error', () => {
+        xterm.write('\r\n\x1b[31mFailed to connect to terminal server.\x1b[0m\r\n');
     });
 
     socket.on('disconnect', () => {

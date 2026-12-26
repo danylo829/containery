@@ -7,11 +7,11 @@ Flask-Migrate==4.0.7
 Flask-Assets==2.1.0
 Faker==24.14.0
 
-gunicorn==22.0.0
+gunicorn==23.0.0
 gevent==25.9.1
 
 psutil==6.0.0
-requests==2.32.3
+requests==2.32.4
 requests-unixsocket2==0.4.2
 
 rjsmin==1.2.4

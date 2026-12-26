@@ -8,7 +8,7 @@
         <script src="{{ ASSET_URL }}" defer></script>
     {% endassets %}
     <script>
-        const intervalSeconds = "{{ GlobalSettings.get_setting('dashboard_refresh_interval') | safe }}";
+        const intervalSeconds = {{ GlobalSettings.get_setting('dashboard_refresh_interval') | int }};
     </script>
 {% endblock %}
 
@@ -130,14 +130,14 @@
             <div class="cpu-usage">
                 <h4>CPU</h4>
                 <div class="progress-bar">
-                    <div class="progress" style="width: 0%;"></div>
+                    <div class="progress progress-init"></div>
                 </div>
                 <div class="usage-text">0%</div>
             </div>
             <div class="ram-usage">
                 <h4>RAM</h4>
                 <div class="progress-bar">
-                    <div class="progress" style="width: 0%;"></div>
+                    <div class="progress progress-init"></div>
                 </div>
                 <div class="usage-text">-</div>
             </div>

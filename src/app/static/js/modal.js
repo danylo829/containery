@@ -8,7 +8,7 @@ function createModal() {
 
     const header = document.createElement('h2');
     header.textContent = 'Confirmation';
-    header.style.textAlign = 'center';
+    header.className = 'modal-header-center';
 
     const question = document.createElement('p');
     question.id = 'modalQuestion';
@@ -31,17 +31,15 @@ function createModal() {
     confirmBtn.className = 'btn delete';
     confirmBtn.textContent = 'Confirm';
 
-    // Build hierarchy
     modalContent.appendChild(header);
     modalContent.appendChild(question);
     modalContent.appendChild(secondaryText);
-    
+
     buttonGroup.appendChild(cancelBtn);
     buttonGroup.appendChild(confirmBtn);
     modalContent.appendChild(buttonGroup);
 
     modal.appendChild(modalContent);
-
     return modal;
 }
 
@@ -56,6 +54,11 @@ function closeModal() {
 }
 
 function openModal(url, method, question, returnUrl, secondaryText = null) {
+    const existing = document.getElementById('confirmationModal');
+    if (existing) {
+        existing.remove();
+    }
+
     const confirmationModal = createModal();
     const confirmBtn = confirmationModal.querySelector('#confirmBtn');
     const cancelBtn = confirmationModal.querySelector('#cancelBtn');
@@ -63,7 +66,7 @@ function openModal(url, method, question, returnUrl, secondaryText = null) {
     const modalSecondaryText = confirmationModal.querySelector('#modalSecondaryText');
 
     modalQuestion.textContent = question;
-    
+
     if (secondaryText) {
         modalSecondaryText.textContent = secondaryText;
         modalSecondaryText.style.display = 'block';
@@ -73,9 +76,7 @@ function openModal(url, method, question, returnUrl, secondaryText = null) {
 
     confirmBtn.addEventListener('click', function () {
         showSpinner();
-
         disableAllActions();
-
         closeModal();
 
         fetch(url, {
@@ -90,8 +91,7 @@ function openModal(url, method, question, returnUrl, secondaryText = null) {
     });
 
     cancelBtn.addEventListener('click', closeModal);
-
-    window.addEventListener('click', function (event) {
+    confirmationModal.addEventListener('click', function (event) {
         if (event.target === confirmationModal) {
             closeModal();
         }

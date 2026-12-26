@@ -1,9 +1,52 @@
 import codecs
 import json
+import logging
+import re
 import socket
-import requests_unixsocket
+import struct
+from urllib.parse import quote, quote_plus
+
 import requests
-from urllib.parse import quote_plus
+import requests_unixsocket
+
+
+logger = logging.getLogger(__name__)
+
+_EXEC_ID_RE = re.compile(r'^[a-fA-F0-9]{12,128}$')
+_MAX_EXEC_HEADER_BYTES = 65536
+_HANDSHAKE_TIMEOUT = 15
+_SESSION_TIMEOUT = 3600
+_MIN_DIM = 1
+_MAX_DIM = 1000
+
+
+def _encode_id(value) -> str | None:
+    if value is None:
+        return None
+    text = str(value)
+    if not text or '\r' in text or '\n' in text or '..' in text:
+        return None
+    return quote(text, safe='')
+
+
+def _validate_exec_id(exec_id) -> bool:
+    return isinstance(exec_id, str) and bool(_EXEC_ID_RE.match(exec_id))
+
+
+def _demux_frames(buffer: bytes):
+    """Yield decoded (stream_type, payload) frames and return remaining bytes."""
+    frames = []
+    offset = 0
+    while len(buffer) - offset >= 8:
+        stream_type = buffer[offset]
+        size = struct.unpack('>I', buffer[offset + 4:offset + 8])[0]
+        if len(buffer) - offset < 8 + size:
+            break
+        payload = buffer[offset + 8:offset + 8 + size]
+        frames.append((stream_type, payload))
+        offset += 8 + size
+    return frames, buffer[offset:]
+
 
 class Docker:
     def __init__(self):
@@ -29,7 +72,6 @@ class Docker:
                 try:
                     state['chunk_size'] = int(size_line, 16)
                 except ValueError:
-                    # Fallback: return buffered bytes unmodified if framing is malformed.
                     out.extend(state['buffer'])
                     state['buffer'] = b""
                     state['chunk_size'] = None
@@ -61,58 +103,45 @@ class Docker:
         if not host:
             return "Host not provided", 500
 
-        if 'unix' == host.scheme:
+        base_url = host.url.rstrip('/')
+        if host.scheme == 'unix':
             session = requests_unixsocket.Session()
-            socket_path = host.url.replace('unix://', '')
+            socket_path = base_url.replace('unix://', '', 1)
             url = f"http+unix://{quote_plus(socket_path)}{path}"
         else:
             session = requests.Session()
-            url = host.url + path
+            url = base_url + path
+
         try:
-            if method == 'GET':
-                response = session.get(url, params=params, timeout=timeout)
-            elif method == 'DELETE':
-                response = session.delete(url, params=params, timeout=timeout)
-            elif method == 'POST':
-                response = session.post(url, json=payload, params=params, timeout=timeout)
-            else:
-                return f"Unsupported HTTP method: {method}", 400
-            return response, response.status_code
-        except Exception as e:
-            return str(e), 500
-    
+            with session:
+                if method == 'GET':
+                    response = session.get(url, params=params, timeout=timeout, allow_redirects=False)
+                elif method == 'DELETE':
+                    response = session.delete(url, params=params, timeout=timeout, allow_redirects=False)
+                elif method == 'POST':
+                    response = session.post(url, json=payload, params=params, timeout=timeout, allow_redirects=False)
+                else:
+                    return f"Unsupported HTTP method: {method}", 400
+                return response, response.status_code
+        except requests.RequestException:
+            logger.exception("Docker request failed: %s %s", method, path)
+            return "Docker host request failed", 500
+
     # EXEC
 
     def create_exec(self, endpoint, payload, host=None):
         """Create an exec instance and return its ID."""
         response, status_code = self.perform_request(endpoint, method='POST', payload=payload, host=host)
         if status_code in range(200, 300):
-            exec_instance_json = response.json()
-            return exec_instance_json.get("Id")
+            return response.json().get("Id")
         return None
 
-    def start_exec_session(self, exec_id, sid, socketio, host, console_size=None, tty=True):
-        """Start an exec session and handle IO"""
+    def _open_exec_socket(self, host, exec_id, console_size=None, tty=True):
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.settimeout(_HANDSHAKE_TIMEOUT)
         try:
-            if not host or not host.enabled:
-                socketio.emit('output', {'data': f"Error: host not available"}, to=sid)
-                return
-
-            if host.scheme != 'unix':
-                socketio.emit('output', {'data': "Exec over TCP/HTTPS not implemented"}, to=sid)
-                return
-
-            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            try:
-                sock.connect(host.address)
-            except Exception:
-                sock.close()
-                raise
-
-            start_payload = {
-                "Detach": False,
-                "Tty": tty
-            }
+            sock.connect(host.address)
+            start_payload = {"Detach": False, "Tty": tty}
             if console_size:
                 start_payload["ConsoleSize"] = console_size
 
@@ -127,132 +156,160 @@ class Docker:
                 f"\r\n"
             ).encode('utf-8') + body
             sock.sendall(http_request)
+            return sock
+        except OSError:
+            sock.close()
+            raise
 
-            response_data = b""
-            while b"\r\n\r\n" not in response_data:
-                chunk = sock.recv(4096)
-                if not chunk:
-                    break
-                response_data += chunk
+    def _read_exec_headers(self, sock):
+        response_data = b""
+        while b"\r\n\r\n" not in response_data:
+            if len(response_data) >= _MAX_EXEC_HEADER_BYTES:
+                return None, None, b""
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            response_data += chunk
 
-            if b"\r\n\r\n" not in response_data:
+        if b"\r\n\r\n" not in response_data:
+            return None, None, b""
+
+        header_bytes, initial_body = response_data.split(b"\r\n\r\n", 1)
+        header_text = header_bytes.decode('iso-8859-1', errors='replace')
+        header_lines = header_text.split("\r\n")
+
+        status_code = 500
+        if header_lines:
+            status_parts = header_lines[0].split(" ", 2)
+            if len(status_parts) > 1 and status_parts[1].isdigit():
+                status_code = int(status_parts[1])
+
+        is_chunked = 'transfer-encoding: chunked' in header_text.lower()
+        return status_code, is_chunked, initial_body
+
+    def start_exec_session(self, exec_id, sid, socketio, host, console_size=None, tty=True):
+        """Start an exec session and stream IO over SocketIO."""
+        try:
+            if not host or not host.enabled:
+                socketio.emit('output', {'data': "Error: host not available"}, to=sid)
+                return
+
+            if host.scheme != 'unix':
+                socketio.emit('output', {'data': "Exec over TCP/HTTPS not implemented"}, to=sid)
+                return
+
+            if not _validate_exec_id(exec_id):
+                socketio.emit('output', {'data': "Error: invalid exec session ID"}, to=sid)
+                return
+
+            sock = self._open_exec_socket(host, exec_id, console_size=console_size, tty=tty)
+            status_code, is_chunked, initial_body = self._read_exec_headers(sock)
+            if status_code is None:
                 socketio.emit('output', {'data': "Error: invalid exec response from Docker daemon"}, to=sid)
                 sock.close()
                 return
-
-            header_bytes, initial_body = response_data.split(b"\r\n\r\n", 1)
-            header_text = header_bytes.decode('iso-8859-1', errors='replace')
-            header_lines = header_text.split("\r\n")
-
-            status_code = 500
-            if header_lines:
-                status_parts = header_lines[0].split(" ", 2)
-                if len(status_parts) > 1 and status_parts[1].isdigit():
-                    status_code = int(status_parts[1])
 
             if status_code not in (101, 200):
                 socketio.emit('output', {'data': f"Error: Docker exec start failed ({status_code})"}, to=sid)
                 sock.close()
                 return
 
-            is_chunked = 'transfer-encoding: chunked' in header_text.lower()
-            chunked_state = {'buffer': b'', 'chunk_size': None}
-
+            self.cleanup_session(sid)
             self.exec_sessions[sid] = {
                 'socket': sock,
                 'exec_id': exec_id,
-                'host': host
+                'host': host,
             }
 
             try:
-                decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
-                sock.settimeout(3600)
-
-                pending = self._decode_chunked_data(chunked_state, initial_body) if is_chunked else initial_body
-                demux_buffer = b""
-
-                def process_chunk(raw_chunk):
-                    nonlocal demux_buffer
-                    if not raw_chunk:
-                        return
-                    if tty:
-                        decoded = decoder.decode(raw_chunk)
-                        if decoded:
-                            socketio.emit('output', {'data': decoded}, to=sid)
-                    else:
-                        demux_buffer += raw_chunk
-                        while len(demux_buffer) >= 8:
-                            size_bytes = demux_buffer[4:8]
-                            size = (size_bytes[0] << 24) + (size_bytes[1] << 16) + (size_bytes[2] << 8) + size_bytes[3]
-                            if len(demux_buffer) < 8 + size:
-                                break
-                            payload = demux_buffer[8:8+size]
-                            demux_buffer = demux_buffer[8+size:]
-                            decoded = decoder.decode(payload)
-                            if decoded:
-                                socketio.emit('output', {'data': decoded}, to=sid)
-
-                process_chunk(pending)
-
-                while True:
-                    if sid not in self.exec_sessions:
-                        break
-
-                    chunk = sock.recv(4096)
-                    if not chunk:
-                        break
-
-                    if is_chunked:
-                        chunk = self._decode_chunked_data(chunked_state, chunk)
-
-                    process_chunk(chunk)
-
-                final_data = decoder.decode(b'', final=True)
-                if final_data:
-                    socketio.emit('output', {'data': final_data}, to=sid)
-
-            except Exception as e:
-                socketio.emit('output', {'data': f"Error: {str(e)}"}, to=sid)
+                self._stream_exec_output(sock, sid, socketio, initial_body, is_chunked, tty)
             finally:
                 self.cleanup_session(sid)
-            
-        except Exception as e:
-            socketio.emit('output', {'data': f"Error starting exec session: {str(e)}"}, to=sid)
+
+        except OSError:
+            logger.exception("Exec session failed for sid=%s", sid)
+            socketio.emit('output', {'data': "Error starting exec session"}, to=sid)
             self.cleanup_session(sid)
 
-    def handle_command(self, command, sid):
-        """Handle input from client"""
-        try:
-            if sid in self.exec_sessions:
-                sock = self.exec_sessions[sid]['socket']
-                sock.sendall(command.encode())
-            else:
-                return "No active session\r\n"
-        except Exception as e:
-            return f"Error sending command: {str(e)}"
+    def _stream_exec_output(self, sock, sid, socketio, initial_body, is_chunked, tty):
+        decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
+        sock.settimeout(_SESSION_TIMEOUT)
+        chunked_state = {'buffer': b'', 'chunk_size': None}
+        demux_buffer = b""
 
-    def resize_exec(self, sid, exec_id, cols, rows):
-        """Resize the TTY for an active exec session."""
+        def emit_chunk(raw_chunk):
+            nonlocal demux_buffer
+            if not raw_chunk:
+                return
+            if tty:
+                decoded = decoder.decode(raw_chunk)
+                if decoded:
+                    socketio.emit('output', {'data': decoded}, to=sid)
+                return
+            demux_buffer += raw_chunk
+            frames, demux_buffer = _demux_frames(demux_buffer)
+            for _, payload in frames:
+                decoded = decoder.decode(payload)
+                if decoded:
+                    socketio.emit('output', {'data': decoded}, to=sid)
+
+        pending = self._decode_chunked_data(chunked_state, initial_body) if is_chunked else initial_body
+        emit_chunk(pending)
+
+        while sid in self.exec_sessions:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            if is_chunked:
+                chunk = self._decode_chunked_data(chunked_state, chunk)
+            emit_chunk(chunk)
+
+        final_data = decoder.decode(b'', final=True)
+        if final_data:
+            socketio.emit('output', {'data': final_data}, to=sid)
+
+    def handle_command(self, command, sid):
+        """Handle input from client."""
+        try:
+            session = self.exec_sessions.get(sid)
+            if not session:
+                return "No active session\r\n"
+            session['socket'].sendall(command.encode())
+        except OSError:
+            return "Error sending command"
+
+    def resize_exec(self, sid, cols, rows):
+        """Resize the TTY for an active exec session using the stored exec_id."""
         session = self.exec_sessions.get(sid)
         if not session:
             return None, 404
-        host = session['host']
-        return self.perform_request(f'/exec/{exec_id}/resize?h={rows}&w={cols}', method='POST', host=host)
+        try:
+            cols_int = int(cols)
+            rows_int = int(rows)
+        except (TypeError, ValueError):
+            return "Invalid terminal dimensions", 400
+        if not (_MIN_DIM <= cols_int <= _MAX_DIM and _MIN_DIM <= rows_int <= _MAX_DIM):
+            return "Invalid terminal dimensions", 400
+
+        exec_id = session['exec_id']
+        if not _validate_exec_id(exec_id):
+            return "Invalid exec session ID", 400
+        return self.perform_request(f'/exec/{exec_id}/resize?h={rows_int}&w={cols_int}', method='POST', host=session['host'])
 
     def cleanup_session(self, sid):
-        """Clean up session resources"""
-        if sid in self.exec_sessions:
+        """Clean up session resources."""
+        session = self.exec_sessions.pop(sid, None)
+        if session:
             try:
-                self.exec_sessions[sid]['socket'].close()
-            except:
+                session['socket'].close()
+            except OSError:
                 pass
-            del self.exec_sessions[sid]
-    
+
     # SYSTEM
 
     def info(self, host=None):
         return self.perform_request('/info', host=host)
-    
+
     def df(self, host=None):
         return self.perform_request('/system/df', host=host)
 
@@ -262,54 +319,73 @@ class Docker:
         return self.perform_request('/containers/json?all=true', host=host)
 
     def inspect_container(self, container_id, host=None):
-        return self.perform_request(f'/containers/{container_id}/json', host=host)
+        encoded = _encode_id(container_id)
+        if not encoded:
+            return "Invalid container ID", 400
+        return self.perform_request(f'/containers/{encoded}/json', host=host)
 
     def get_processes(self, container_id, host=None):
-        return self.perform_request(f'/containers/{container_id}/top', host=host)
+        encoded = _encode_id(container_id)
+        if not encoded:
+            return "Invalid container ID", 400
+        return self.perform_request(f'/containers/{encoded}/top', host=host)
 
     def get_logs(self, container_id, stdout=True, stderr=True, tail='all', host=None):
-        path = f'/containers/{container_id}/logs?stdout={str(stdout).lower()}&stderr={str(stderr).lower()}&tail={tail}'
+        encoded = _encode_id(container_id)
+        if not encoded:
+            return "Invalid container ID", 400
+        safe_tail = str(tail) if str(tail) == 'all' or str(tail).isdigit() else '100'
+        path = f'/containers/{encoded}/logs?stdout={str(stdout).lower()}&stderr={str(stderr).lower()}&tail={safe_tail}'
         response, status_code = self.perform_request(path, host=host)
-        if hasattr(response, 'content'):
+        if hasattr(response, 'content') and status_code in range(200, 300):
             return self._parse_multiplexed_logs(response.content), status_code
         return response, status_code
 
     def _parse_multiplexed_logs(self, data: bytes):
+        if not data:
+            return []
+        is_multiplexed = (
+            len(data) >= 8
+            and data[0] in (0, 1, 2)
+            and data[1:4] == b'\x00\x00\x00'
+            and 8 + struct.unpack('>I', data[4:8])[0] <= len(data)
+        )
+        if not is_multiplexed:
+            return [{'type': 'stdout', 'message': data.decode('utf-8', errors='replace')}]
+
+        frames, _ = _demux_frames(data)
         messages = []
-        offset = 0
-        while offset < len(data):
-            stream_type = data[offset]
-            if stream_type == 1:
-                message_type = 'stdout'
-            elif stream_type == 2:
-                message_type = 'stderr'
-            else:
-                message_type = 'unknown'
-            length_bytes = data[offset + 4:offset + 8]
-            message_length = (length_bytes[0] << 24) + (length_bytes[1] << 16) + (length_bytes[2] << 8) + length_bytes[3]
-            message_start = offset + 8
-            message_end = message_start + message_length
-            message_bytes = data[message_start:message_end].decode('utf-8', errors='ignore')
-            messages.append({'type': message_type, 'message': message_bytes})
-            offset = message_end
+        for stream_type, payload in frames:
+            message_type = 'stdout' if stream_type == 1 else ('stderr' if stream_type == 2 else 'unknown')
+            messages.append({'type': message_type, 'message': payload.decode('utf-8', errors='replace')})
         return messages
 
     def restart_container(self, container_id, host=None):
-        return self.perform_request(f'/containers/{container_id}/restart', method='POST', host=host)
+        encoded = _encode_id(container_id)
+        if not encoded:
+            return "Invalid container ID", 400
+        return self.perform_request(f'/containers/{encoded}/restart', method='POST', host=host)
 
     def start_container(self, container_id, host=None):
-        return self.perform_request(f'/containers/{container_id}/start', method='POST', host=host)
+        encoded = _encode_id(container_id)
+        if not encoded:
+            return "Invalid container ID", 400
+        return self.perform_request(f'/containers/{encoded}/start', method='POST', host=host)
 
     def stop_container(self, container_id, host=None):
-        return self.perform_request(f'/containers/{container_id}/stop', method='POST', host=host)
+        encoded = _encode_id(container_id)
+        if not encoded:
+            return "Invalid container ID", 400
+        return self.perform_request(f'/containers/{encoded}/stop', method='POST', host=host)
 
     def delete_container(self, container_id, host=None):
-        return self.perform_request(f'/containers/{container_id}', method='DELETE', host=host)
+        encoded = _encode_id(container_id)
+        if not encoded:
+            return "Invalid container ID", 400
+        return self.perform_request(f'/containers/{encoded}', method='DELETE', host=host)
 
     def prune_containers(self, filters=None, host=None):
-        params = None
-        if filters:
-            params = {'filters': json.dumps(filters)}
+        params = {'filters': json.dumps(filters)} if filters else None
         return self.perform_request('/containers/prune', method='POST', params=params, host=host)
 
     # IMAGE
@@ -318,14 +394,20 @@ class Docker:
         return self.perform_request('/images/json', host=host)
 
     def inspect_image(self, image_id, host=None):
-        return self.perform_request(f'/images/{image_id}/json', host=host)
+        encoded = _encode_id(image_id)
+        if not encoded:
+            return "Invalid image ID", 400
+        return self.perform_request(f'/images/{encoded}/json', host=host)
 
     def delete_image(self, image_id, host=None):
-        return self.perform_request(f'/images/{image_id}', method='DELETE', host=host)
+        encoded = _encode_id(image_id)
+        if not encoded:
+            return "Invalid image ID", 400
+        return self.perform_request(f'/images/{encoded}', method='DELETE', host=host)
 
     def prune_images(self, params=None, host=None):
         return self.perform_request('/images/prune', method='POST', params=params, host=host)
-    
+
     def prune_build_cache(self, host=None):
         return self.perform_request('/build/prune', method='POST', host=host)
 
@@ -335,10 +417,16 @@ class Docker:
         return self.perform_request('/volumes', host=host)
 
     def inspect_volume(self, volume_id, host=None):
-        return self.perform_request(f'/volumes/{volume_id}', host=host)
-    
+        encoded = _encode_id(volume_id)
+        if not encoded:
+            return "Invalid volume ID", 400
+        return self.perform_request(f'/volumes/{encoded}', host=host)
+
     def delete_volume(self, volume_id, host=None):
-        return self.perform_request(f'/volumes/{volume_id}', method='DELETE', host=host)
+        encoded = _encode_id(volume_id)
+        if not encoded:
+            return "Invalid volume ID", 400
+        return self.perform_request(f'/volumes/{encoded}', method='DELETE', host=host)
 
     def prune_volumes(self, host=None):
         return self.perform_request('/volumes/prune', method='POST', host=host)
@@ -349,11 +437,16 @@ class Docker:
         return self.perform_request('/networks', host=host)
 
     def inspect_network(self, network_id, host=None):
-        return self.perform_request(f'/networks/{network_id}', host=host)
+        encoded = _encode_id(network_id)
+        if not encoded:
+            return "Invalid network ID", 400
+        return self.perform_request(f'/networks/{encoded}', host=host)
 
     def delete_network(self, network_id, host=None):
-        return self.perform_request(f'/networks/{network_id}', method='DELETE', host=host)
+        encoded = _encode_id(network_id)
+        if not encoded:
+            return "Invalid network ID", 400
+        return self.perform_request(f'/networks/{encoded}', method='DELETE', host=host)
 
     def prune_networks(self, host=None):
         return self.perform_request('/networks/prune', method='POST', host=host)
-

@@ -2,17 +2,18 @@ let updateInterval;
 
 function updateUsage() {
     fetch('/dashboard/api/usage')
-        .then(response => response.json())
+        .then(response => {
+            if (!response.ok) return null;
+            return response.json();
+        })
         .then(data => {
-            // Update CPU usage
+            if (!data) return;
             document.querySelector('.cpu-usage .progress').style.width = data.cpu + '%';
             document.querySelector('.cpu-usage .usage-text').innerText = `${data.cpu}%`;
 
-            // Update RAM usage
             document.querySelector('.ram-usage .progress').style.width = data.ram_percent + '%';
             document.querySelector('.ram-usage .usage-text').innerText = `${data.ram_absolute} GB / ${data.ram_total} GB`;
 
-            // Update Load Average
             const loadAverageCells = document.querySelectorAll('.load-average td');
             loadAverageCells[0].innerText = data.load_average[0].toFixed(2);
             loadAverageCells[1].innerText = data.load_average[1].toFixed(2);
@@ -21,13 +22,18 @@ function updateUsage() {
         .catch(error => console.error('Error fetching usage data:', error));
 }
 
-function startUpdating() {
-    updateInterval = setInterval(updateUsage, intervalSeconds * 1000);
-    updateUsage();
+function stopUpdating() {
+    if (updateInterval) {
+        clearInterval(updateInterval);
+        updateInterval = null;
+    }
 }
 
-function stopUpdating() {
-    clearInterval(updateInterval);
+function startUpdating() {
+    stopUpdating();
+    const safeSeconds = Math.max(1, Number(intervalSeconds) || 5);
+    updateInterval = setInterval(updateUsage, safeSeconds * 1000);
+    updateUsage();
 }
 
 document.addEventListener('visibilitychange', function() {
@@ -49,7 +55,7 @@ if (closeBtn && notification) {
                 'X-CSRFToken': csrfToken,
                 'Content-Type': 'application/json',
             }
-        });
+        }).catch(() => {});
     });
 }
 

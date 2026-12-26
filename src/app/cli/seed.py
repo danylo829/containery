@@ -1,4 +1,5 @@
 import click
+import json
 import random
 from werkzeug.security import generate_password_hash
 
@@ -6,8 +7,10 @@ from app import ApplicationFactory
 from app.core.db import db
 from app.modules.user.models.user import User, PersonalSettings
 from app.modules.user.models.role import Role, RolePermission, UserRole
-from app.modules.user.models.permissions import Permissions, permission_names
+from app.modules.user.models.permissions import Permissions
 from app.modules.settings.models import GlobalSettings, DockerHost
+
+permission_names = [p.name for p in Permissions]
 
 # Helper to escape single quotes for raw SQL generation
 _def_escape = lambda s: s.replace("'", "''") if isinstance(s, str) else s
@@ -172,7 +175,7 @@ def seed_command(users, roles, permissions_per_role, personal_settings, sql_file
                 for key, meta in PersonalSettings.defaults.items():
                     value = meta['default']
                     is_json = isinstance(value, (list, dict))
-                    ps = PersonalSettings(user_id=u.id, key=key, value=(json_dumps(value) if is_json else str(value)))
+                    ps = PersonalSettings(user_id=u.id, key=key, value=(json.dumps(value) if is_json else str(value)))
                     db.session.add(ps)
                     escaped_val = _def_escape(ps.value)
                     sql_statements.append(
@@ -194,10 +197,6 @@ def seed_command(users, roles, permissions_per_role, personal_settings, sql_file
     click.echo("  Personal settings: " + ("yes" if personal_settings else "no"))
     if docker_hosts:
         click.echo(f"  Docker hosts seeded: {hosts_created}")
-
-# Compatibility helper for dumps without importing json globally in command context
-import json as _json
-json_dumps = _json.dumps
 
 if __name__ == '__main__':
     # Direct run behaves like: python -m app.cli.seed --users 10 --sql-file seed.sql

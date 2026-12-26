@@ -69,7 +69,9 @@
                     </tbody>
                 </table>
             </div>
+            {% if current_user.has_permission(Permissions.CONTAINER_DELETE) and current_user.has_permission(Permissions.IMAGE_DELETE) and current_user.has_permission(Permissions.VOLUME_DELETE) and current_user.has_permission(Permissions.NETWORK_DELETE) %}
             <button class="full prune-btn disable-on-load">Clean All</button>
+            {% endif %}
         </div>
         
         <!-- Host Overview Card -->

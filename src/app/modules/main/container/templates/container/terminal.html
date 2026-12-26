@@ -16,7 +16,7 @@
 {% endblock %}
 
 {% block content %}
-<div id="terminal-settings-modal" class="modal" style="display: none;">
+<div id="terminal-settings-modal" class="modal hidden">
     <div class="modal-content terminal-modal-content">
         <h2 id="modalQuestion">Terminal Settings</h2>
         <form id="start-form" class="terminal-settings-form">
@@ -60,7 +60,7 @@
 </div>
 
 <div class="content-box terminal-main-box">
-    <div class="terminal-wrapper" id="terminal-wrapper" style="display: none;">
+    <div class="terminal-wrapper hidden" id="terminal-wrapper">
         <div id="terminal-container"></div>
     </div>
 </div>

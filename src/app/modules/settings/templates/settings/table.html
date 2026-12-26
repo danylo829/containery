@@ -10,7 +10,7 @@
 {% endblock %}
 
 {% block content %}
-    <form method="POST" action="{{ url_for('settings.get_list') }}" style="display: contents;">
+    <form method="POST" action="{{ url_for('settings.get_list') }}" class="display-contents">
         {{ form.hidden_tag() }}
 
         <div class="content-card">

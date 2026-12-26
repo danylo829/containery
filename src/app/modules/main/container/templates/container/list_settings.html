@@ -42,7 +42,7 @@
                     id="quick-action-{{ action.name|replace(' ', '-')|lower }}"
                     class="toggle-quick-action"
                     data-action="{{ action.name }}"
-                    data-url="{{ action.url }}"
+                    data-url="{{ 'true' if action.url else 'false' }}"
                     {% if action.enabled %}checked{% endif %}
                 />
                 <label for="quick-action-{{ action.name|replace(' ', '-')|lower }}"></label>

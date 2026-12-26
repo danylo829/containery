@@ -88,3 +88,44 @@ hr {
     align-items: center;
     justify-content: center;
 }
+
+.hidden {
+    display: none !important;
+}
+
+.clickable {
+    cursor: pointer;
+}
+
+.display-contents {
+    display: contents;
+}
+
+.table-empty-cell {
+    text-align: center;
+    padding: 20px;
+}
+
+.progress-init {
+    width: 0%;
+}
+
+.logout-form {
+    display: inline;
+    margin: 0;
+    padding: 0;
+}
+
+.logout-btn {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+}
+
+.modal-header-center {
+    text-align: center;
+}

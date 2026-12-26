@@ -30,13 +30,13 @@ def register_assets(assets):
     js_profile = Bundle(
         "js/profile.js",
         filters='rjsmin',
-        output=f"dist/js/user_profile.%(version)s.js",
+        output="dist/js/profile.%(version)s.js",
     )
 
     js_user_profile = Bundle(
         "js/user_profile.js",
         filters='rjsmin',
-        output=f"dist/js/user_profile.%(version)s.js",
+        output="dist/js/user_profile.%(version)s.js",
     )
 
     assets.register(f"{module_name}_css", css)

@@ -27,15 +27,15 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 
 COPY ./src ./
 
-EXPOSE $PORT
-
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HOST=0.0.0.0 \
     PORT=5000 \
     CONTAINERY_VERSION=$VERSION
 
+EXPOSE 5000
+
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://${HOST}:${PORT}/ping || exit 1
+    CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:${PORT}/ping || exit 1
 
 ENTRYPOINT ["./entrypoint.sh"]

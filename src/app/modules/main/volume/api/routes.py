@@ -1,12 +1,10 @@
-from flask import jsonify
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from flask import request
 
-from app.core.extensions import docker
-from app.modules.user.models import Permissions
-from app.modules.settings.models import DockerHost
 from app.core.decorators import permission
+from app.core.extensions import docker
 from app.lib.common import bytes_to_human_readable
-from app.lib.hosts import find_on_host
+from app.modules.main.helpers import execute_resource_action, prune_across_hosts
+from app.modules.user.models import Permissions
 
 from . import api
 
@@ -14,32 +12,17 @@ from . import api
 @api.route('/<id>/delete', methods=['DELETE'])
 @permission(Permissions.VOLUME_DELETE)
 def delete(id):
-    host, _ = find_on_host(docker.inspect_volume, id)
-    if host is None:
-        return 'Volume not found', 404
-    response, status_code = docker.delete_volume(id, host=host)
-    return str(response), status_code
+    return execute_resource_action(docker.inspect_volume, docker.delete_volume, id, 'Volume', 'deleted')
 
 
 @api.route('/prune', methods=['POST'])
 @permission(Permissions.VOLUME_DELETE)
 def prune():
-    docker_hosts = DockerHost.query.filter_by(enabled=True).all()
+    def summarize(results):
+        deleted = sum(len(r.get('VolumesDeleted') or []) for r in results)
+        reclaimed = sum(r.get('SpaceReclaimed', 0) for r in results)
+        if deleted == 0:
+            return 'Nothing to prune'
+        return f'Deleted {deleted} volumes, reclaimed {bytes_to_human_readable(reclaimed)}'
 
-    total_deleted = 0
-    total_space_reclaimed = 0
-
-    with ThreadPoolExecutor() as executor:
-        futures = {executor.submit(docker.prune_volumes, host=host): host for host in docker_hosts}
-        for future in as_completed(futures):
-            response, status_code = future.result()
-            if status_code in range(200, 300):
-                volumes_deleted_list = response.json().get('VolumesDeleted')
-                total_deleted += len(volumes_deleted_list) if volumes_deleted_list else 0
-                total_space_reclaimed += response.json().get('SpaceReclaimed', 0)
-
-    if total_deleted == 0:
-        return jsonify({"message": "Nothing to prune"}), 200
-
-    message = f"Deleted {total_deleted} volumes, reclaimed {bytes_to_human_readable(total_space_reclaimed)}"
-    return jsonify({"message": message}), 200
+    return prune_across_hosts(docker.prune_volumes, summarize, host_ids_raw=request.args.get('docker_host', ''))

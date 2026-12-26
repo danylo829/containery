@@ -14,7 +14,7 @@
 <div class="content-box">
     {% set extra_buttons %}
         {% if selected_docker_hosts_ids %}
-            <a class="clear-filters-btn" title="Clear filters" style="cursor: pointer;">
+            <a class="clear-filters-btn clickable" title="Clear filters">
                 {% include 'icons/filter_clear.svg' %}
             </a>
         {% endif %}
@@ -42,7 +42,7 @@
             <thead>
                 <tr>
                     <th data-sort="repo_tags">Repo</th>
-                    <th data-sort="repo_tags">Created</th>
+                    <th data-sort="created">Created</th>
                     <th data-sort="size">Size (MB)</th>
                 </tr>
             </thead>

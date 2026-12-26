@@ -107,9 +107,12 @@
                     </button>
                     <div class="user-panel" id="userPanel">
                         <a href="{{ url_for('user.profile') }}">{{ current_user.username }}</a>
-                        <a id="logout" href="{{ url_for('auth.logout') }}">
-                            {% include 'icons/logout.svg' %}  
-                        </a>
+                        <form class="logout-form" method="POST" action="{{ url_for('auth.logout') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button id="logout" class="logout-btn" type="submit" aria-label="Log out">
+                                {% include 'icons/logout.svg' %}
+                            </button>
+                        </form>
                     </div>
                 </div>
             </header>

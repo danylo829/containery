@@ -1,33 +1,32 @@
-from flask import jsonify, session
-from concurrent.futures import ThreadPoolExecutor, as_completed
-
-from app.core.extensions import docker
-from app.modules.settings.models import DockerHost
-from app.lib.common import bytes_to_human_readable
-
-import psutil
 import json
+
+from flask import jsonify, session
+import psutil
+
+from app.core.decorators import permission
+from app.core.extensions import docker
+from app.lib.common import bytes_to_human_readable
+from app.lib.hosts import fetch_from_hosts
+from app.modules.user.models import Permissions
 
 from . import api
 
 
 @api.route('/usage', methods=['GET'])
 def get_usage():
-    cpu_usage = psutil.cpu_percent(interval=1)
-
-    ram_usage_percent = psutil.virtual_memory().percent
-    ram_usage_absolute = round((psutil.virtual_memory().used / 1024 / 1024 / 1024), 2)
-    ram_total = round((psutil.virtual_memory().total / 1024 / 1024 / 1024), 2)
-
-    # Load average
-    load_average = psutil.getloadavg()  # Returns a tuple (1min, 5min, 15min)
+    cpu_usage = psutil.cpu_percent(interval=None)
+    vm = psutil.virtual_memory()
+    ram_usage_percent = vm.percent
+    ram_usage_absolute = round(vm.used / 1024 / 1024 / 1024, 2)
+    ram_total = round(vm.total / 1024 / 1024 / 1024, 2)
+    load_average = psutil.getloadavg()
 
     return jsonify(
         cpu=cpu_usage,
         ram_percent=ram_usage_percent,
         ram_absolute=ram_usage_absolute,
         ram_total=ram_total,
-        load_average=load_average
+        load_average=load_average,
     )
 
 
@@ -38,11 +37,14 @@ def dismiss_update_notification():
 
 
 @api.route('/prune', methods=['POST'])
+@permission(
+    Permissions.CONTAINER_DELETE,
+    Permissions.IMAGE_DELETE,
+    Permissions.VOLUME_DELETE,
+    Permissions.NETWORK_DELETE,
+)
 def prune():
-    docker_hosts = DockerHost.query.filter_by(enabled=True).all()
-    filters = {"dangling": ["false"]}
-    params = {"filters": json.dumps(filters)}
-
+    params = {"filters": json.dumps({"dangling": ["false"]})}
     prune_ops = [
         ('containers', lambda host: docker.prune_containers(host=host), 'SpaceReclaimed'),
         ('images', lambda host: docker.prune_images(params=params, host=host), 'SpaceReclaimed'),
@@ -52,16 +54,11 @@ def prune():
     ]
 
     reclaimed_space = 0
-
     for label, op, space_key in prune_ops:
-        with ThreadPoolExecutor() as executor:
-            futures = {executor.submit(op, host): host for host in docker_hosts}
-            for future in as_completed(futures):
-                response, status_code = future.result()
-                if status_code not in range(200, 300):
-                    return jsonify({'message': f'Failed to prune {label}'}), status_code
-                if space_key:
-                    reclaimed_space += response.json().get(space_key, 0)
+        for _, response, status_code in fetch_from_hosts(op):
+            if status_code not in range(200, 300):
+                return jsonify({'message': f'Failed to prune {label}'}), status_code
+            if space_key and hasattr(response, 'json'):
+                reclaimed_space += response.json().get(space_key, 0)
 
-    message = f"Reclaimed {bytes_to_human_readable(reclaimed_space)} of disk space."
-    return jsonify({'message': message}), 200
+    return jsonify({'message': f"Reclaimed {bytes_to_human_readable(reclaimed_space)} of disk space."}), 200

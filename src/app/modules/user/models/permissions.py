@@ -38,15 +38,10 @@ class Permissions(IntEnum):
 
     @classmethod
     def all(cls):
-        """
-        Returns all permission values (i.e., stable hashes) as a list.
-        """
-        return [
-            cls.USER_ADD, cls.USER_DELETE, cls.USER_EDIT, cls.USER_VIEW_LIST, cls.USER_VIEW_PROFILE,
-            cls.ROLE_ADD, cls.ROLE_VIEW, cls.ROLE_VIEW_LIST, cls.ROLE_EDIT,
-            cls.CONTAINER_INFO, cls.CONTAINER_START, cls.CONTAINER_STOP, cls.CONTAINER_RESTART, cls.CONTAINER_DELETE, cls.CONTAINER_VIEW_LIST, cls.CONTAINER_EXEC,
-            cls.IMAGE_INFO, cls.IMAGE_DELETE, cls.IMAGE_VIEW_LIST,
-            cls.VOLUME_INFO, cls.VOLUME_DELETE, cls.VOLUME_VIEW_LIST,
-            cls.NETWORK_INFO, cls.NETWORK_DELETE, cls.NETWORK_VIEW_LIST,
-            cls.GLOBAL_SETTINGS_VIEW, cls.GLOBAL_SETTINGS_EDIT
-        ]
+        """Return all permission integer values as a list."""
+        return [p.value for p in cls]
+
+    @classmethod
+    def valid_values(cls):
+        """Return a frozenset of valid permission integer values."""
+        return frozenset(p.value for p in cls)

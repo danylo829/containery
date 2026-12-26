@@ -1,12 +1,13 @@
 from flask import Flask
 
-from sys import argv
+import sys
 from os import path, listdir, walk
 from shutil import copytree, rmtree
 from importlib import import_module
 from datetime import timedelta
 
 from flask_assets import Bundle
+from flask_wtf.csrf import CSRFError
 from werkzeug.debug import DebuggedApplication
 
 import app.lib.common as common
@@ -25,7 +26,6 @@ class ApplicationFactory:
         self.socketio = extensions.socketio
         self.migrate = extensions.migrate
         self.assets = extensions.assets
-        self.docker = extensions.docker
 
     def configure_extensions(self, app):
         """Configure Flask extensions."""
@@ -53,7 +53,7 @@ class ApplicationFactory:
                 static_path = path.join(root, 'static')
                 load_paths.append(static_path)
 
-        for module_name in listdir(modules_path):
+        for module_name in sorted(listdir(modules_path)):
             module_dir = path.join(modules_path, module_name)
             init_file = path.join(module_dir, '__init__.py')
 
@@ -72,7 +72,7 @@ class ApplicationFactory:
 
             except (ImportError, AttributeError) as e:
                 print(f"✘ Failed to load module '{module_name}': {e}")
-                exit(1)
+                sys.exit(1)
 
         # Set the assets load_path after collecting all static folders
         with app.app_context():
@@ -139,13 +139,18 @@ class ApplicationFactory:
         app.register_error_handler(404, error_handlers.page_not_found)
         app.register_error_handler(500, error_handlers.internal_server_error)
         app.register_error_handler(400, error_handlers.bad_request)
+        app.register_error_handler(CSRFError, error_handlers.csrf_error)
 
     def configure_user_loader(self):
         """Configure the user loader for Flask-Login."""
 
         @self.login_manager.user_loader
         def load_user(user_id):
-            return User.query.get(int(user_id))
+            try:
+                uid = int(user_id)
+            except (ValueError, TypeError):
+                return None
+            return self.db.session.get(User, uid)
 
     def configure_session_timeout(self, app):
         """Configure session timeout based on global settings."""
@@ -179,11 +184,9 @@ class ApplicationFactory:
 
         self.configure_extensions(app)            
 
-        # Check if the application is running in a CLI context
-        # Prevents entaire app building in entrypoint or cli
-        entry = argv[0].lower()
-        cli_commands = ['flask', 'cli']
-        if not any(x in entry for x in cli_commands):
+        # Skip full app wiring when invoked through the Flask CLI binary.
+        entry_bin = path.basename(sys.argv[0]).lower()
+        if entry_bin not in ('flask', 'flask.exe'):
             display_art()
             self.migrations(app)
             self.configure_base_assets(app)
@@ -194,6 +197,6 @@ class ApplicationFactory:
             self.register_blueprints(app)
 
         if app.debug:
-            app.wsgi_app = DebuggedApplication(app.wsgi_app, evalex=True)
+            app.wsgi_app = DebuggedApplication(app.wsgi_app, evalex=False)
         
         return app

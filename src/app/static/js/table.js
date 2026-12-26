@@ -10,38 +10,43 @@ function updateUrlParams(params) {
     window.location.href = url.toString();
 }
 
+function createEmptyRow() {
+    const row = document.createElement('tr');
+    row.id = 'no-rows-message';
+    const cell = document.createElement('td');
+    cell.colSpan = 100;
+    cell.className = 'table-empty-cell';
+    const text = document.createElement('p');
+    text.textContent = 'No matching records found';
+    cell.appendChild(text);
+    row.appendChild(cell);
+    return row;
+}
+
 function initServerSideTable(tableElement) {
-    // Set initial sort direction based on URL
     const urlParams = new URLSearchParams(window.location.search);
     const currentSortCol = urlParams.get('sort_col');
     const currentSortDir = urlParams.get('sort_dir');
-    
-    const headers = tableElement.querySelectorAll('th[data-sort]');
-    headers.forEach(th => {
+
+    tableElement.querySelectorAll('th[data-sort]').forEach(th => {
         const sortKey = th.getAttribute('data-sort');
         if (sortKey === currentSortCol) {
             th.classList.add(currentSortDir === 'desc' ? 'descending' : 'ascending');
         }
-        
+
         th.addEventListener('click', function() {
             const isAscending = th.classList.contains('ascending');
-            const newSortDir = isAscending ? 'desc' : 'asc';
-            
             updateUrlParams({
                 sort_col: sortKey,
-                sort_dir: newSortDir,
-                page: 1 // reset to page 1 on sort
+                sort_dir: isAscending ? 'desc' : 'asc',
+                page: 1
             });
         });
     });
 
-    // Check if table is empty
     const tbody = tableElement.querySelector('tbody');
     if (tbody && tbody.children.length === 0) {
-        let noRowsMessage = document.createElement('tr');
-        noRowsMessage.id = 'no-rows-message';
-        noRowsMessage.innerHTML = `<td colspan="100%" style="text-align: center; padding: 20px;"><p>No matching records found</p></td>`;
-        tbody.appendChild(noRowsMessage);
+        tbody.appendChild(createEmptyRow());
     }
 }
 
@@ -55,23 +60,13 @@ function initClientSideTable(tableElement) {
             const index = Array.from(th.parentNode.children).indexOf(th);
             const isAscending = th.classList.contains('ascending');
 
-            // Remove sorting indicators from all columns
             headers.forEach(otherTh => {
                 otherTh.classList.remove('ascending', 'descending');
             });
 
-            // Toggle ascending/descending classes on the clicked column
-            if (isAscending) {
-                th.classList.remove('ascending');
-                th.classList.add('descending');
-            } else {
-                th.classList.remove('descending');
-                th.classList.add('ascending');
-            }
-
+            th.classList.add(isAscending ? 'descending' : 'ascending');
             const sortAscending = th.classList.contains('ascending');
 
-            // Sort rows based on the selected column
             rows.sort((a, b) => {
                 const cellA = a.children[index] ? a.children[index].textContent.trim() : '';
                 const cellB = b.children[index] ? b.children[index].textContent.trim() : '';
@@ -79,13 +74,10 @@ function initClientSideTable(tableElement) {
                 if (cellA !== '' && cellB !== '' && !isNaN(cellA) && !isNaN(cellB)) {
                     return sortAscending ? cellA - cellB : cellB - cellA;
                 }
-
                 return sortAscending ? cellA.localeCompare(cellB) : cellB.localeCompare(cellA);
             });
 
-            // Re-append rows to the tbody in the new order
             rows.forEach(row => tbody.appendChild(row));
-            
             const noRowsMessage = tbody.querySelector('#no-rows-message');
             if (noRowsMessage) {
                 tbody.appendChild(noRowsMessage);
@@ -93,10 +85,7 @@ function initClientSideTable(tableElement) {
         });
     });
 
-    // Handle search field client-side
     const searchField = document.getElementById('search');
-    const searchReset = document.getElementById('search-reset');
-
     if (searchField) {
         searchField.addEventListener('input', function() {
             const searchValue = this.value.toLowerCase();
@@ -106,27 +95,17 @@ function initClientSideTable(tableElement) {
             let visibleRowCount = 0;
 
             rows.forEach(row => {
-                let match = false;
-                Array.from(row.cells).forEach(cell => {
-                    if (cell.textContent.toLowerCase().includes(searchValue)) {
-                        match = true;
-                    }
-                });
-
-                if (match) {
-                    row.style.display = '';
-                    visibleRowCount++;
-                } else {
-                    row.style.display = 'none';
-                }
+                const match = Array.from(row.cells).some(
+                    cell => cell.textContent.toLowerCase().includes(searchValue)
+                );
+                row.style.display = match ? '' : 'none';
+                if (match) visibleRowCount++;
             });
 
             let noRowsMessage = tbody.querySelector('#no-rows-message');
             if (visibleRowCount === 0) {
                 if (!noRowsMessage) {
-                    noRowsMessage = document.createElement('tr');
-                    noRowsMessage.id = 'no-rows-message';
-                    noRowsMessage.innerHTML = `<td colspan="100%" style="text-align: center; padding: 20px;"><p>No matching records found</p></td>`;
+                    noRowsMessage = createEmptyRow();
                     tbody.appendChild(noRowsMessage);
                 }
                 noRowsMessage.style.display = '';
@@ -134,28 +113,18 @@ function initClientSideTable(tableElement) {
                 noRowsMessage.style.display = 'none';
             }
         });
-
-        if (searchReset) {
-            searchReset.addEventListener('click', function() {
-                searchField.value = '';
-                searchField.dispatchEvent(new Event('input'));
-            });
-        }
     }
 }
 
-// Initialize tables
 const serverSideTable = document.querySelector('table[data-total-pages]');
 if (serverSideTable) {
     initServerSideTable(serverSideTable);
 
-    // Handle search field server-side
     const searchField = document.getElementById('search');
     const searchReset = document.getElementById('search-reset');
 
     if (searchField) {
-        const urlParams = new URLSearchParams(window.location.search);
-        const currentSearch = urlParams.get('search');
+        const currentSearch = new URLSearchParams(window.location.search).get('search');
         if (currentSearch) {
             searchField.value = currentSearch;
         }
@@ -180,4 +149,13 @@ if (serverSideTable) {
     document.querySelectorAll('table').forEach(table => {
         initClientSideTable(table);
     });
+
+    const searchField = document.getElementById('search');
+    const searchReset = document.getElementById('search-reset');
+    if (searchField && searchReset) {
+        searchReset.addEventListener('click', function() {
+            searchField.value = '';
+            searchField.dispatchEvent(new Event('input'));
+        });
+    }
 }
